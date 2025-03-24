@@ -1,8 +1,6 @@
 #include "chassis.hpp"
 #include "bsp_can.h"
 
-using namespace Infantry;
-
 Chassis::Chassis(PID::param_t &wheel_pid_param, PID::param_t &speed_comp_pid_param)
     : m1(wheel_pid_param),
       m2(wheel_pid_param),
