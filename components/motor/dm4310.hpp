@@ -20,9 +20,7 @@ private:
     bool is_enable = false; // 电机使能标志
 
     PID pid;
-
     BSP::Dwt dwt; // 维护dt
-
     uint32_t can_cmd_cnt = 0; // 用于定期发送使能命令
 
     // CAN回调函数
@@ -42,19 +40,19 @@ public:
     // 力矩
     struct {
         Unit<Nm> ref, measure;
-        uint16_t raw = 0;
+        uint16_t raw = 0; // 力矩原始值【12bit数据表示-T_MAX~T_MAX，单位N*m】
     } torque;
 
     // 角度
     struct {
         Angle<deg> ref, measure;
-        uint16_t raw = 0;
+        uint16_t raw = 0; // 角度原始值【16bit数据表示-P_MAX~P_MAX，单位rad】
     } angle;
 
     // 转速
     struct {
-        Unit<rpm> ref, measure;
-        uint16_t raw = 0;
+        Unit<deg_s> ref, measure;
+        uint16_t raw = 0; // 转速原始值【12bit数据表示-V_MAX~V_MAX，单位rad/s】
     } speed;
 
     uint8_t err_code = 0; // 故障代码，8->超压，9->欠压，A->过电流，B->MOS过温，C->电机过温，D->通讯丢失，E->过载
@@ -72,9 +70,7 @@ public:
 
     void SetEnable(bool is_enable);
 
-    void SetAngle(Angle<deg> angle);
-
-    void SetSpeed(Unit<deg> speed);
+    void SetAngle(Angle<deg> angle, Unit<deg_s> speed = 0);
 
     void Update();
 };
