@@ -18,7 +18,7 @@ inline VESC rub_right({
 }, {});
 
 // 拨弹电机速度PID参数
-inline PID::config_t wheel_pid = {
+inline PID::config_t shoot_pid = {
     .mode = PID::POSITION_MODE,
     .kp = (10 * A) / (20 * rpm),
     .max_out = 10 * A,
@@ -34,7 +34,7 @@ inline M2006 shoot({
     .is_invert = false,
     .control_mode = Motor::SPEED_MODE,
     .speed_pid_output = Motor::CURRENT_OUTPUT,
-    .speed_pid_config = &wheel_pid,
+    .speed_pid_config = &shoot_pid,
 });
 
 // 发射机构
