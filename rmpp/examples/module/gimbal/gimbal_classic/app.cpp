@@ -6,8 +6,6 @@ static constexpr UnitFloat YAW_MAX_SPEED = 360 * deg_s;
 static constexpr UnitFloat PITCH_MAX_SPEED = 360 * deg_s;
 
 void send_can_cmd() {
-    pitch.SendCanCmd();
-
     const int16_t cmd5 = yaw.GetCanCmd();
     uint8_t data[8];
     data[0] = cmd5 >> 8;
@@ -19,6 +17,8 @@ void send_can_cmd() {
     data[6] = 0;
     data[7] = 0;
     BSP::CAN::TransmitStd(1, 0x1FF, data);
+
+    pitch.SendCanCmd();
 }
 
 void setup() {

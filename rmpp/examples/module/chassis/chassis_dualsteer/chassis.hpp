@@ -6,34 +6,41 @@
 
 // 底盘电机参数
 static constexpr float REDUCTION = 14.0f;
-static constexpr UnitFloat Kt = M3508::Kt / M3508::REDUCTION * REDUCTION;
+static constexpr float EFFICIENCY = 0.8f;
+static constexpr UnitFloat<Nm_A> Kt = M3508::Kt / M3508::REDUCTION * REDUCTION / EFFICIENCY;
 static constexpr bool IS_WHEEL_INVERT = false;
 static constexpr bool IS_SERVO_INVERT = true;
 
-// 底盘电机PID参数
+// 底盘参数
+static constexpr UnitFloat CHASSIS_RADIUS = 21.5f * cm;
+static constexpr UnitFloat WHEEL_RADIUS = 5.25f * cm;
+static constexpr UnitFloat<N> MAX_F = M3508::MAX_CURRENT * Kt / WHEEL_RADIUS * 2;
+
+// 轮电机PID参数
 inline PID::config_t wheel_pid = {
     .kp = (20 * A) / (120 * rpm),
     .ki = (20 * A) / (15 * deg),
     .max_i = 20 * A,
     .max_out = 20 * A,
 };
+
+// 舵电机PID参数
 inline PID::config_t servo_pid = {
     .kp = (3 * A) / (20 * deg),
     .max_out = 3 * A,
 };
 
-// 底盘电机
+// 轮电机
 inline M3508 w1({
     .can_port = 1,
     .master_id = 0x201,
     .slave_id = 0x200,
     .reduction = REDUCTION,
     .Kt = Kt,
-    .R = M3508::R,
     .is_invert = IS_WHEEL_INVERT,
     .control_mode = Motor::SPEED_MODE,
     .pid_out_type = Motor::CURRENT_OUTPUT,
-    .speed_pid_config = &wheel_pid
+    .speed_pid_config = &wheel_pid,
 });
 inline M3508 w2({
     .can_port = 1,
@@ -41,12 +48,13 @@ inline M3508 w2({
     .slave_id = 0x200,
     .reduction = REDUCTION,
     .Kt = Kt,
-    .R = M3508::R,
     .is_invert = IS_WHEEL_INVERT,
     .control_mode = Motor::SPEED_MODE,
     .pid_out_type = Motor::CURRENT_OUTPUT,
-    .speed_pid_config = &wheel_pid
+    .speed_pid_config = &wheel_pid,
 });
+
+// 舵电机
 inline GM6020 s1({
     .can_port = 1,
     .master_id = 0x207,
@@ -70,7 +78,7 @@ inline GM6020 s2({
 
 // 底盘
 inline Chassis_DualSteer chassis({
-                                     .chassis_radius = 21.5f * cm,
-                                     .wheel_radius = 5.25f * cm
+                                     .chassis_radius = CHASSIS_RADIUS,
+                                     .wheel_radius = WHEEL_RADIUS,
                                  },
                                  {w1, w2, s1, s2});

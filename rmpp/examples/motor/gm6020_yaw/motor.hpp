@@ -2,7 +2,6 @@
 
 #include "motor/GM6020.hpp"
 
-// 速度PID
 inline PID::config_t speed_pid = {
     .kp = (3 * A) / (100 * deg_s),
     .ki = (3 * A) / (60 * deg),
@@ -10,14 +9,10 @@ inline PID::config_t speed_pid = {
     .max_out = 3 * A,
     .fc = 10 * Hz,
 };
-
-// 角度PID
 inline PID::config_t angle_pid = {
     .kp = 14 * default_unit,
     .max_out = 720 * deg_s,
 };
-
-// yaw电机
 inline GM6020 motor({
     .can_port = 1,
     .master_id = 0x205,
