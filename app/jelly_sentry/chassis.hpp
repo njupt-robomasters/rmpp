@@ -4,7 +4,10 @@
 #include "power/super_cap.hpp"
 #include "robot/chassis_matrix.hpp"
 
-static constexpr float MAX_F = M3508::MAX_TORQUE / 0.066f * 4; // 四轮满电流时的总牵引力，N
+// 轮电机：hexroll减速比 268/17，轮端力矩按库默认值同比换算
+static constexpr float WHEEL_REDUCTION = 15.764706f;
+static constexpr float WHEEL_MAX_TORQUE = M3508::MAX_TORQUE / M3508::REDUCTION * WHEEL_REDUCTION; // 满电流对应的轮端力矩，N·m
+static constexpr float MAX_F = WHEEL_MAX_TORQUE / 0.066f * 4;                                     // 四轮满电流时的总牵引力，N
 
 // 底盘速度 PID：速度误差 m/s → 牵引力 N
 inline Pid::Config vxyz_pid_config = {
@@ -25,29 +28,29 @@ inline Pid::Config follow_pid_config = {
 inline M3508 w1({
     .can = Can(1),
     .rx_id = 0x201,
-    .max_torque = M3508::MAX_TORQUE / M3508::REDUCTION * 268.0f / 17.0f,
-    .reduction = 268.0f / 17.0f,
+    .max_torque = WHEEL_MAX_TORQUE,
+    .reduction = WHEEL_REDUCTION,
     .is_invert = false,
 });
 inline M3508 w2({
     .can = Can(1),
     .rx_id = 0x202,
-    .max_torque = M3508::MAX_TORQUE / M3508::REDUCTION * 268.0f / 17.0f,
-    .reduction = 268.0f / 17.0f,
+    .max_torque = WHEEL_MAX_TORQUE,
+    .reduction = WHEEL_REDUCTION,
     .is_invert = false,
 });
 inline M3508 w3({
     .can = Can(1),
     .rx_id = 0x203,
-    .max_torque = M3508::MAX_TORQUE / M3508::REDUCTION * 268.0f / 17.0f,
-    .reduction = 268.0f / 17.0f,
+    .max_torque = WHEEL_MAX_TORQUE,
+    .reduction = WHEEL_REDUCTION,
     .is_invert = false,
 });
 inline M3508 w4({
     .can = Can(1),
     .rx_id = 0x204,
-    .max_torque = M3508::MAX_TORQUE / M3508::REDUCTION * 268.0f / 17.0f,
-    .reduction = 268.0f / 17.0f,
+    .max_torque = WHEEL_MAX_TORQUE,
+    .reduction = WHEEL_REDUCTION,
     .is_invert = false,
 });
 
