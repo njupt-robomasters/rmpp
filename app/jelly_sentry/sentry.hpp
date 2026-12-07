@@ -20,7 +20,7 @@ inline constexpr float SPIN_HIT_TIME = 5;
 inline constexpr float SCAN_YAW_SPEED = 180 * deg_s, SCAN_PITCH_SPEED = 60 * deg_s;
 
 // 锁定：视觉有效距离，m；脱锁时间，s
-inline constexpr float LOCK_DISTANCE = 5, LOCK_TIMEOUT = 500 * ms;
+inline constexpr float LOCK_DISTANCE = 10, LOCK_TIMEOUT = 500 * ms;
 
 // 底盘：按血量更新导航目标，雷达系速度叠加遥控平移；小陀螺默认 SPIN_SPEED，受击后提速
 void sentry_chassis();

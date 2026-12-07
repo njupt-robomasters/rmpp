@@ -105,7 +105,7 @@ int main() {
     assert(tick() > 0);
 
     // 长停顿最多累计 DT_MAX，保持前进直到后续控制周期累计到阈值
-    Feeder17mm slow({rub, rub, motor}, {.feed_pid_config = &pid, .piece_per_angle = 1, .block_time = 0.0245f});
+    Feeder17mm slow({roll, roll, motor}, {.feed_pid_config = &pid, .piece_per_angle = 1, .block_time = 0.0245f});
     slow.set_enable(true);
     slow.set_feed_rate(2);
     slow.set_heat(100, 0);
@@ -121,7 +121,7 @@ int main() {
 
     // PID 输出饱和即计卡料：max_out 低于电机限幅时，按 PID 限幅检测并按配置反转
     const Pid::Config saturate_pid = {.kp = 5, .max_out = 5};
-    Feeder17mm saturate({rub, rub, motor}, {.feed_pid_config = &saturate_pid, .piece_per_angle = 1, .block_time = 0.0025f, .reverse_time = 0.0015f});
+    Feeder17mm saturate({roll, roll, motor}, {.feed_pid_config = &saturate_pid, .piece_per_angle = 1, .block_time = 0.0025f, .reverse_time = 0.0015f});
     saturate.set_enable(true);
     saturate.set_feed_rate(2);
     saturate.set_heat(100, 0);
@@ -149,7 +149,7 @@ int main() {
 
     // 热量调节：余量充足按目标供料频率，接近保留热量时线性降频并收敛到冷却速率对应供料频率
     const Pid::Config heat_pid = {.kp = 1, .max_out = 100};
-    Feeder17mm heat({rub, rub, motor}, {.feed_pid_config = &heat_pid, .piece_per_angle = 1, .heat_delay = 0.3f, .heat_reserve = 10, .heat_gain = 0.25f});
+    Feeder17mm heat({roll, roll, motor}, {.feed_pid_config = &heat_pid, .piece_per_angle = 1, .heat_delay = 0.3f, .heat_reserve = 10, .heat_gain = 0.25f});
     heat.set_enable(true);
     heat.set_feed_rate(10);
     const auto heat_tick = [&](const int32_t heat_remain, const float cooling_rate) {
@@ -181,11 +181,11 @@ int main() {
     assert(dm.torque_ref == 2);
 
     // VESC 仍生成电流命令，X630 仍执行静音逻辑
-    rub.set_enable(true);
-    rub.is_connect = true;
-    Motor& vesc_motor = rub;
+    roll.set_enable(true);
+    roll.is_connect = true;
+    Motor& vesc_motor = roll;
     vesc_motor.set_output(2);
-    rub.send();
+    roll.send();
     assert(sent.id == (1u << 8 | 1u));
     assert(sent.data[2] == 0x07 && sent.data[3] == 0xd0);
     X630 x630({.can = Can(1), .rx_id = 0x201}, {});

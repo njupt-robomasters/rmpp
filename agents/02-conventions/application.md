@@ -134,7 +134,7 @@
 - 公开观测与配置接口统一上游命名：头部 `yaw.ref/measure/ecd_measure`、`pitch.ref/measure/ecd_ref/ecd_measure`。大小 yaw 当前四组 PID 参数已从 Ember 保存，数值及证据见 `agents/06-sentry/yaw_pid/README.md`；pitch2 参数保持原值。yaw 可选加速度规划默认 `INFINITY` 关闭
 - IMU 按上游标定：传感器系零偏 XYZ 为 `(0.00412, 0.00166, 0.00212)` rad/s，重力模长 `9.80907 m/s²`，安装 yaw/pitch/roll 为 −90°/0°/180°，使用默认恒温 45 ℃
 - 大 yaw、pitch1、pitch2 的原生输出单位为 N·m，小 yaw 7025 为 A；pitch1 固定失能。底盘由 app 更新超电后传入 `power_chassis_ref`
-- 受击方向与实测出口速度读取裁判公开只读的 `hurt_data`、`hurt_sequence`、`shoot_data`；受击按装甲 ID 换算到 IMU 参考系锁存 1 s，再转到头部方向显示
+- 受击方向与实测出口速度读取裁判公开只读的 `hurt_data`、`hurt_sequence`、`feed_data`；受击按装甲 ID 换算到 IMU 参考系锁存 1 s，再转到头部方向显示
 - 两台哨兵与 leg_up 在 `referee_loop()` 填写 `ui` 公开字段，再 `ui.update(referee_sender)`。电机状态：离线粉、主动失能白、过热橙、达妙错误黄、正常绿；未使用槽位白。`vision` 显示未使能白、在线绿、断联粉。超电离线粉、OFF 白、CHARGE 青、BOOST 绿，低于放电截止值时青色；供料频率提示条满量程 10 Hz
 - 独立 `examples-motor` 台架示例通过 SWD 查看 `motor_status_color`：断连粉、失能或零目标白、过热橙；其余状态下转速偏差超过 5 rpm 为青，达标为绿。该观察量不参与实车 HUD
 

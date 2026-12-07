@@ -11,7 +11,7 @@
 - 参数：`heat_delay = 0.3 s`（整条链路延迟，按“最后一件到裁判热量不再上涨”的时间校准）、`heat_reserve = 10 heat`（一件）、`heat_gain = 0.25 件/秒/heat`（每少 1 点热量降低的供料频率）。稳定性要求 `heat_delay < π/(2·10·heat_gain)`，gain = 0.25 时约 0.63 s，留一倍余量
 - 仿真：`python agents/03-control/feeder/heat_sim.py`，c = 10~40、delay = 0.3、gain = 0.25 时最低剩余热量 19~24，3~7 s 收敛到 c/10
 - 负供料频率（倒料）不受热量限制
-- 热量输入不占 `update()` 参数，改由 `set_heat(heat_remain, cooling_rate)` 设置，`update()` 无参；jelly_sentry、leg_up、steer_sentry 每周期先传 `heat_limit − shooter_17mm_barrel_heat` 与 `robot_status.shooter_barrel_cooling_value`，再调 `update()`
+- 热量输入不占 `update()` 参数，改由 `set_heat(heat_remain, cooling_rate)` 设置，`update()` 无参；jelly_sentry、leg_up、steer_sentry 每周期先传 `heat_limit − feeder_17mm_barrel_heat` 与 `robot_status.feeder_barrel_cooling`，再调 `update()`
 - 删除 `heat.freq`：热量允许的供料频率只是中间量，改为 `update()` 内局部 `heat_freq`；`feed_rate.effective` 是唯一维护的最终目标供料频率，限幅和状态机都用它。未限频时 `effective == ref`，要看热量余量就对比 `heat.remain` 与 `heat.target`
 - SWD 观察：`feed_rate.ref/effective/measure`、`heat.remain/cooling/target`、`is_heat_limit`
 - 验证：主机测试覆盖降频起点 52、线性段、目标热量 28、随 c 变化的目标 37、零供料频率、负供料频率，通过；`feeder_17mm.cpp` 与三个 app 的 feeder.cpp ARM 对象编译通过。`verify.py` 删除两个已不存在的 ARM 入口，补上 jelly_sentry、steer_sentry 的 feeder.cpp

@@ -96,10 +96,10 @@ void Referee::parse(const uint16_t cmd_id, const uint8_t* data, const size_t siz
             hurt_sequence++;
         break;
     case 0x0207:
-        read(shoot_data, data, size);
+        read(feed_data, data, size);
         break;
     case 0x0208:
-        read(projectile_allowance, data, size);
+        read(piece_allowance, data, size);
         break;
     case 0x0209:
         read(rfid_status, data, size);

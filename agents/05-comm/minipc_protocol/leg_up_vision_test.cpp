@@ -75,8 +75,8 @@ int main() {
         motor->config.timeout = 1.0f;
     }
     referee.robot_status.robot_id = 103;
-    referee.robot_status.shooter_barrel_heat_limit = 100;
-    referee.shoot_data.initial_speed = 25.0f;
+    referee.robot_status.feeder_barrel_heat_limit = 100;
+    referee.feed_data.initial_speed = 25.0f;
     vt13.rc.mode = VT13::S;
     vt13.rc.yaw = 0.5f;
     vt13.rc.pitch = 0.25f;
@@ -127,7 +127,7 @@ int main() {
     tick();
     assert(gimbal.yaw.angle_ref == 30 * deg && feed.current_ref > 0);
 
-    referee.power_heat_data.shooter_17mm_barrel_heat = 50;
+    referee.power_heat_data.feeder_17mm_barrel_heat = 50;
     tick();
     assert(feed.current_ref == 0);
     std::puts("leg_up MiniPC control tests passed");

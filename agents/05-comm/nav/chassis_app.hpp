@@ -77,16 +77,16 @@ struct Referee {
     struct {
         float chassis_power_limit = 120;
         int current_HP = 400, maximum_HP = 400, robot_id = 7;
-        float shooter_barrel_heat_limit = 200, shooter_barrel_cooling_value = 20;
+        float feeder_barrel_heat_limit = 200, feeder_barrel_cooling = 20;
     } robot_status;
 
     struct {
-        float buffer_energy = 60, shooter_17mm_barrel_heat = 0;
+        float buffer_energy = 60, feeder_17mm_barrel_heat = 0;
     } power_heat_data;
 
     struct {
         float initial_speed = 20;
-    } shoot_data;
+    } feed_data;
 
     struct {
         uint32_t rfid_status = 0;

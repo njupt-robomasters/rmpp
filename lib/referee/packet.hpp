@@ -90,23 +90,23 @@ struct __attribute__((packed)) RobotStatus {
     uint8_t robot_level;                         // 机器人等级
     uint16_t current_HP;                         // 机器人当前血量
     uint16_t maximum_HP;                         // 机器人血量上限
-    uint16_t shooter_barrel_cooling_value;       // 机器人射击热量每秒冷却值
-    uint16_t shooter_barrel_heat_limit = 65535;  // 机器人射击热量上限
+    uint16_t feeder_barrel_cooling;       // 供料热量每秒冷却值
+    uint16_t feeder_barrel_heat_limit = 65535;  // 供料热量上限
     uint16_t chassis_power_limit = 120;          // 机器人底盘功率上限
     uint8_t power_management_gimbal_output : 1;  // gimbal口输出，0为无输出，1为24V输出
     uint8_t power_management_chassis_output : 1; // chassis口输出，0为无输出，1为24V输出
-    uint8_t power_management_shooter_output : 1; // shooter口输出，0为无输出，1为24V输出
+    uint8_t power_management_feeder_output : 1; // feeder口输出，0为无输出，1为24V输出
 };
 
-// 0x0202，实时底盘缓冲能量和射击热量数据（10Hz，离线模式下可用）
+// 0x0202，实时底盘缓冲能量和供料热量数据（10Hz，离线模式下可用）
 // 主控模块→对应机器人
 struct __attribute__((packed)) PowerHeatData {
     uint16_t reserved_1;                   // 保留位
     uint16_t reserved_2;                   // 保留位
     float reserved_3;                      // 保留位
     uint16_t buffer_energy = 60;           // 缓冲能量（单位：J）
-    uint16_t shooter_17mm_barrel_heat = 0; // 第1个17mm发射机构的射击热量
-    uint16_t shooter_42mm_barrel_heat = 0; // 42mm发射机构的射击热量
+    uint16_t feeder_17mm_barrel_heat = 0; // 第1个17mm供料热量
+    uint16_t feeder_42mm_barrel_heat = 0; // 42mm供料热量
 };
 
 // 0x0203，机器人位置数据（1Hz，离线模式下可用）；总览表误列16，详细字段为12
@@ -121,7 +121,7 @@ struct __attribute__((packed)) RobotPos {
 // 服务器→对应机器人
 struct __attribute__((packed)) Buff {
     uint8_t recovery_buff;      // 机器人回血增益（百分比，值为10表示每秒恢复血量上限的10%）
-    uint16_t cooling_buff;      // 机器人射击热量冷却增益具体值（直接值，值为x表示热量冷却增加x/s）
+    uint16_t cooling_buff;      // 供料热量冷却增益具体值（直接值，值为x表示热量冷却增加x/s）
     uint8_t defence_buff;       // 机器人防御增益（百分比，值为50 表示50%防御增益）
     uint8_t vulnerability_buff; // 机器人负防御增益（百分比，值为30 表示-30%防御增益）
     uint16_t attack_buff;       // 机器人攻击增益（百分比，值为50 表示50%攻击增益）
@@ -143,34 +143,34 @@ struct __attribute__((packed)) HurtData {
     uint8_t HP_deduction_reason : 4;
 };
 
-// 0x0207，实时射击数据（弹丸发射后发送，离线模式下可用）
+// 0x0207，实时供料数据（供料后发送，离线模式下可用）
 // 主控模块→对应机器人
-struct __attribute__((packed)) ShootData {
-    // 弹丸类型
-    // 1：17mm弹丸
-    // 2：42mm弹丸
-    uint8_t bullet_type;
+struct __attribute__((packed)) FeedData {
+    // 料件类型
+    // 1：17mm料件
+    // 2：42mm料件
+    uint8_t piece_type;
 
-    // 发射机构ID
-    // 1：17mm发射机构
+    // 供料机构编号
+    // 1：17mm供料机构
     // 2：保留位
-    // 3：42mm发射机构
-    uint8_t shooter_number;
+    // 3：42mm供料机构
+    uint8_t feeder_number;
 
-    // 弹丸射速（单位：Hz）
+    // 供料频率（单位：Hz）
     uint8_t launching_frequency;
 
-    // 弹丸初速度（单位：m/s）
+    // 出口速度（单位：m/s）
     float initial_speed;
 };
 
-// 0x0208，允许发弹量（10Hz）
+// 0x0208，允许供料量（10Hz）
 // 服务器→己方英雄、步兵、哨兵、空中机器人
-struct __attribute__((packed)) ProjectileAllowance {
-    uint16_t projectile_allowance_17mm;     // 机器人自身拥有的17mm弹丸允许发弹量
-    uint16_t projectile_allowance_42mm;     // 42mm弹丸允许发弹量
+struct __attribute__((packed)) PieceAllowance {
+    uint16_t piece_allowance_17mm;     // 机器人自身拥有的17mm料件允许供料量
+    uint16_t piece_allowance_42mm;     // 42mm料件允许供料量
     uint16_t remaining_gold_coin;           // 剩余金币数量
-    uint16_t projectile_allowance_fortress; // 堡垒增益点提供的储备17mm弹丸允许发弹量；该值与机器人是否实际占领堡垒无关
+    uint16_t piece_allowance_fortress; // 堡垒增益点提供的储备17mm料件允许供料量；该值与机器人是否实际占领堡垒无关
 };
 
 // 0x0209，机器人RFID模块状态（3Hz）
@@ -271,8 +271,8 @@ struct __attribute__((packed)) Figure {
 struct __attribute__((packed)) SentryCommand {
     uint32_t confirm_revive : 1;      // 确认复活，读条完成后复活
     uint32_t buy_revive : 1;          // 确认消耗金币兑换立即复活
-    uint32_t bullet_exchange : 11;    // 累计兑换发弹量，在补血点兑换
-    uint32_t remote_bullet_count : 4; // 远程兑换发弹量请求次数
+    uint32_t piece_exchange : 11;    // 累计兑换供料量，在补血点兑换
+    uint32_t remote_piece_count : 4; // 远程兑换供料量请求次数
     uint32_t remote_hp_count : 4;     // 远程兑换血量请求次数
     uint32_t posture : 2 = 3;         // 姿态：1 进攻、2 防御、3 移动；默认 3
     uint32_t activate_rune : 1;       // 确认使能量机关进入正在激活状态

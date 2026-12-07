@@ -7,7 +7,7 @@
 ## 范围
 
 - 新增：`app/jelly_sentry/`、`lib/motor/el05.*`、`agents/05-comm/minipc.md`、jelly_sentry 预设（`tools/update_presets.py` 生成）
-- 库：`lib/minipc/nav.*` 换成 17 字节导航协议，构造为 `Nav(Cdc, Config)`；`Feeder17mm` 卡料检测改用 `torque_ref` 与 `config.block_torque`，默认 `block_time` 0.5 → 0.2 s；`Referee` 公开 `hurt_data`、`shoot_data`，新增公开 `hurt_sequence`，收到 0x0206 时递增
+- 库：`lib/minipc/nav.*` 换成 17 字节导航协议，构造为 `Nav(Cdc, Config)`；`Feeder17mm` 卡料检测改用 `torque_ref` 与 `config.block_torque`，默认 `block_time` 0.5 → 0.2 s；`Referee` 公开 `hurt_data`、`feed_data`，新增公开 `hurt_sequence`，收到 0x0206 时递增
 - sentry：Nav 迁移为 `Nav(Cdc(1), {})` 和 `nav.command`，删除只在本地赋值的 GO_CENTER/GO_HOME 占位流程，导航离线时不叠加导航速度
 - 未并入：`app/jelly_sentry_debug/`（按用户要求删除）及仅供 imu_calib 使用的 `Imu::temperature` 公开；`boards/mc02` 的 CubeMX 6.18 重新生成差异（仅版本号和 USER CODE 标签名）
 - agents：czk 的 docs、TODO 和任务记录一并迁移，任务目录 12、13 改号为 `14-upstream_merge_review/`、`15-minipc_nav/`，其 `agents/out/` 产物未复制；记录中的调试入口和验证结果属于 czk 历史，按原样保留

@@ -23,7 +23,7 @@ void feeder_loop(const bool is_feed) {
     else
         control_by_vt13(is_feed);
 
-    feeder.set_heat(referee.robot_status.shooter_barrel_heat_limit - referee.power_heat_data.shooter_17mm_barrel_heat,
-                    referee.robot_status.shooter_barrel_cooling_value);
+    feeder.set_heat(referee.robot_status.feeder_barrel_heat_limit - referee.power_heat_data.feeder_17mm_barrel_heat,
+                    referee.robot_status.feeder_barrel_cooling);
     feeder.update();
 }
