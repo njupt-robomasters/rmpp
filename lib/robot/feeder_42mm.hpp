@@ -5,7 +5,6 @@
 #include "math/unit.hpp"
 #include "motor/vesc.hpp"
 #include "pid/pid.hpp"
-#include <cstdint>
 
 // 42mm 供料机构：四 VESC 对辊速度模式，拨盘电机位置闭环，供料信号上升沿拨一件，空闲时抖动下弹
 class Feeder42mm {
@@ -26,8 +25,8 @@ class Feeder42mm {
     struct Config {
         const Pid::Config* feed_pid_config;
         float piece_per_angle = 1.0f / rev; // 每弧度料件数，默认每转一件
-        float block_time = 500 * ms;        // 卡料检测时间
-        float roll_radius = 3.0f * cm;      // 对辊半径
+        float block_time = 0.5f;            // 卡料检测时间，s
+        float roll_radius = 0.03f;          // 对辊半径，m
         uint16_t heat_protect = 0;          // 剩余热量保护阈值
     };
 
