@@ -4,8 +4,8 @@
 #include "referee.hpp"
 
 // 操控参数
-static constexpr float VXY_MAX = 3.0f;     // 平移最大速度，m/s
-static constexpr float WR_MAX = 150 * rpm; // 手动旋转最大角速度
+static constexpr float VXY_MAX = 4.0f;     // 平移最大速度，m/s，理论最大 4.26 m/s
+static constexpr float WR_MAX = 120 * rpm; // 手动旋转最大角速度，理论最大 125 rpm
 static constexpr float SPIN_WR = 60 * rpm; // 小陀螺角速度
 
 void chassis_loop() {

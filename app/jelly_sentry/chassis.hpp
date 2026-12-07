@@ -25,21 +25,25 @@ inline Pid::Config follow_pid_config = {
 inline M3508 w1({
     .can = Can(1),
     .rx_id = 0x201,
+    .reduction = 268.0f / 17.0f,
     .is_invert = false,
 });
 inline M3508 w2({
     .can = Can(1),
     .rx_id = 0x202,
+    .reduction = 268.0f / 17.0f,
     .is_invert = false,
 });
 inline M3508 w3({
     .can = Can(1),
     .rx_id = 0x203,
+    .reduction = 268.0f / 17.0f,
     .is_invert = false,
 });
 inline M3508 w4({
     .can = Can(1),
     .rx_id = 0x204,
+    .reduction = 268.0f / 17.0f,
     .is_invert = false,
 });
 
