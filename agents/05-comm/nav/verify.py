@@ -34,12 +34,12 @@ def main():
     shutil.copyfile(ROOT / "app/jelly_sentry/minipc.cpp", OUT / "minipc.cpp")
     shutil.copyfile(ROOT / "app/jelly_sentry/sentry.cpp", OUT / "sentry.cpp")
     shutil.copyfile(ROOT / "app/jelly_sentry/sentry.hpp", OUT / "sentry.hpp")
-    shutil.copyfile(ROOT / "app/jelly_sentry/shooter.cpp", OUT / "shooter.cpp")
+    shutil.copyfile(ROOT / "app/jelly_sentry/feeder.cpp", OUT / "feeder.cpp")
     production_app = (ROOT / "app/jelly_sentry/app.hpp").read_text(encoding="utf-8")
     app_functions = production_app[production_app.index("inline bool is_sentry_test()") :]
     app_stub = (TASK / "chassis_app.hpp").read_text(encoding="utf-8")
     (OUT / "app.hpp").write_text(app_stub + "\n" + app_functions, encoding="utf-8")
-    for header in ["chassis.hpp", "gimbal.hpp", "minipc.hpp", "shooter.hpp"]:
+    for header in ["chassis.hpp", "gimbal.hpp", "minipc.hpp", "feeder.hpp"]:
         (OUT / header).write_text('#include "app.hpp"\n', encoding="utf-8")
     cases = {
         "nav_test": [ROOT / "lib/robot/gimbal_fold.cpp",

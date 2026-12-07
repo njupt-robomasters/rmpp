@@ -10,15 +10,15 @@
 - 校准组合键、断联保持使能等车型策略在 app 展开
 - yaw 校零与偏移持久化在 app 直接操作电机和 KvStore：infantry 使用 yaw，steer_sentry、jelly_sentry 使用 yaw1；启动将 `yaw_offset` 读入 `motor.config.offset`，校准时按连续输出轴角度 angle_multi、方向与减速比更新 offset，使单圈与多圈反馈同时归零，随后保存；两处 yaw 减速比均为 1
 - lib 不为车型策略保留开关或流程
-- 发射机构、底盘、超级电容、FSi6X、裁判通信与 MiniPC 通信按值保存只读 `Config`，直接读取配置字段；PID 状态、运动学矩阵、校准值与其他运行状态独立保存，超级电容 RLS 的固定参数读取 `config.rls`
-- 云台、17 mm 发射机构及裁判通信的配置副本为 private；17 mm 的 motor 与 42 mm 的弹速、摩擦轮速度仅供类内及 SWD 使用。矩阵与舵轮底盘的 vx/vy 供派生类控制使用，权限为 protected；应用读取的 wr 保持 public
+- 供料机构、底盘、超级电容、FSi6X、裁判通信与 MiniPC 通信按值保存只读 `Config`，直接读取配置字段；PID 状态、运动学矩阵、校准值与其他运行状态独立保存，超级电容 RLS 的固定参数读取 `config.rls`
+- 云台、17 mm 供料机构及裁判通信的配置副本为 private；17 mm 的 motor 与 42 mm 的出口速度、对辊速度仅供类内及 SWD 使用。矩阵与舵轮底盘的 vx/vy 供派生类控制使用，权限为 protected；应用读取的 wr 保持 public
 - `GimbalClassic` 与 `GimbalDualYaw` 独立实现，控制流程在各自 `update()` 中展开，按值保存只读 `Config`；Classic 固定采用电机轴 IMU 速度内环并叠加世界角度外环，DualYaw 保留 ECD/IMU 模式和编码器目标限位
 - Classic 的 `pitch_min`、`pitch_max` 经 IMU 与编码器偏差换算后钳制世界 pitch 目标，并按编码器实测角度保护最终输出；DualYaw 用它们钳制编码器目标
-- 云台和 17/42 mm 发射机构通过 `Motor::set_output()` 设置原生输出，PID 单位和限幅由 app 按电机配置；PID 自身的输出限幅与积分回算保留，Classic 的 pitch ECD 保护截断输出后额外调用 `track(0)` 回算积分
+- 云台和 17/42 mm 供料机构通过 `Motor::set_output()` 设置原生输出，PID 单位和限幅由 app 按电机配置；PID 自身的输出限幅与积分回算保留，Classic 的 pitch ECD 保护截断输出后额外调用 `track(0)` 回算积分
 - GimbalDualYaw 的双 yaw 共用速度 PID 输出，各电机按自身原生单位接收同一数值；steer_sentry 的 DM4310 为 N·m、GM6020 为 A，参数待实车整定
-- 17 mm 拨弹在 `update()` 内使用 STOP/FEED/REVERSE 状态机，失能、热量保护、零弹频或拨弹离线优先停止；拨弹独立于摩擦轮开关和在线状态
-- 卡弹检测与退弹分别用 `block_elapsed`、`reverse_elapsed` 累加限幅后的 `dt`；上一周期拨弹 PID 输出绝对值达到 `shoot_pid_config->max_out`（饱和）并持续 `block_time` 后反向运行 `reverse_time`，阈值与输出同单位（随电机 `set_output()`：DJI 为 A、EL05 为 N·m）；纯 P 参数下堵转输出为 kp×目标转速，低于 max_out 时检测不到，需靠积分推到饱和。方向和速度跟随当前有符号弹频；STOP 清累计时间，使能时保持零速度闭环，失能时输出零电流并清 PID
-- 17 mm 拨弹先由状态机确定目标速度，再统一计算速度 PID；FEED 使用上一周期 `shoot_output` 检测 PID 输出饱和，状态切换在下一周期改变目标速度
+- 17 mm 拨盘在 `update()` 内使用 STOP/FEED/REVERSE 状态机，失能、热量保护、零供料频率或拨盘离线优先停止；拨盘独立于对辊开关和在线状态
+- 卡料检测与倒料分别用 `block_elapsed`、`reverse_elapsed` 累加限幅后的 `dt`；上一周期拨盘 PID 输出绝对值达到 `feed_pid_config->max_out`（饱和）并持续 `block_time` 后反向运行 `reverse_time`，阈值与输出同单位（随电机 `set_output()`：DJI 为 A、EL05 为 N·m）；纯 P 参数下堵转输出为 kp×目标转速，低于 max_out 时检测不到，需靠积分推到饱和。方向和速度跟随当前有符号供料频率；STOP 清累计时间，使能时保持零速度闭环，失能时输出零电流并清 PID
+- 17 mm 拨盘先由状态机确定目标速度，再统一计算速度 PID；FEED 使用上一周期 `feed_output` 检测 PID 输出饱和，状态切换在下一周期改变目标速度
 
 ## 底盘离线反馈
 
@@ -41,7 +41,7 @@
 - `angle_ref/angle_measure`、`speed_ref/speed_measure` 即两级闭环的最终目标与反馈：`speed_ref` = 电机轴绝对速度指令 + 换算后的外环修正，速度误差为 `speed_ref − speed_measure`，保持绝对速度指令与世界角度闭环；底盘旋转由 yaw 速度环自然抵消，不再需要底盘转速前馈
 - pitch 目标限位：外环每周期取 `offset = pitch.angle_measure − motor.pitch.angle`，把编码器限位平移为世界 pitch 范围 `[pitch_min + offset, pitch_max + offset]`，钳制速度积分后的目标，`set_angle()` 的越界目标在下一次 `update()` 同样钳制；目标停在边界后不再累积，避免误差经 `Angle` 回绕后反转到另一侧。目标被钳住且 `pitch_speed` 向外时从 `speed_ref` 撤掉该前馈，否则平衡点会冲出限位约 `pitch_speed / kp`；向内指令保留前馈。底盘倾斜时世界 pitch 与关节角的二阶非线性由每周期刷新的 offset 吸收
 - pitch 输出保护兜底超调：编码器 `<= pitch_min` 时禁止负输出、`>= pitch_max` 时禁止正输出，截断后 `track(0)` 回算积分，保留回程方向；只开速度环时仅有此保护
-- 主机测试与 ARM 对象编译入口见 `agents/03-control/shooter/verify_gimbal_imu.py`；DualYaw 保持 ECD/IMU 模式
+- 主机测试与 ARM 对象编译入口见 `agents/03-control/feeder/verify_gimbal_imu.py`；DualYaw 保持 ECD/IMU 模式
 
 ## 启动与循环
 
@@ -51,7 +51,7 @@
 - 低于 1 kHz 的任务在 `loop()` 内用 `<用途>_timer` 分频后提前返回，如 cdc 示例的 `print_timer`
 - 自己调用 `Pid` 的 app 函数用 `update_timer` 计一次周期并限幅后传给各 PID
 - 发送分频用 `uint32_t send_cnt` 递增取余，无手动清零，通常为 `send()` 内 `static`：dummy 的 yaw 每 2 拍、超电每 10 拍发送，模拟裁判每 100 次循环结算；leg_down 左右关节交替发送，每个关节 500 Hz，底盘只在发送左腿的一拍调用 `chassis_loop()`（500 Hz），保证计算时两侧关节反馈都已刷新，`attitude.update()` 仍在 `loop()` 每周期执行；leg_down 的 `loop()` 需读取同一拍数，`send_cnt` 为文件作用域 `static`，在 `send()` 末尾递增。jelly_sentry 运行时可写周期的电机另用 `send()` 内 `static` 分频计数，周期 0、1 均为每拍发送
-- C 板 CAN 只有 3 个发送邮箱、无软件队列，满时丢弃；每路每拍至多 3 帧。steer_sentry 的 CAN1 每拍发大 yaw 与 0x1FF（小 yaw、拨弹、舵 1/2），第 3 帧由 0x200（轮）、0x2FF（舵 3/4）、裁判发送按 `send_cnt % 3` 轮流，各约 333 Hz；底盘电机回传 125 Hz。leg_up 的 CAN1 奇拍发底盘控制帧（500 Hz），偶拍中每 10 拍发超电（100 Hz），其余偶拍交给裁判发送（至多 400 Hz）；mc02 的 FDCAN 带发送 FIFO，jelly_sentry 不受此限
+- C 板 CAN 只有 3 个发送邮箱、无软件队列，满时丢弃；每路每拍至多 3 帧。steer_sentry 的 CAN1 每拍发大 yaw 与 0x1FF（小 yaw、拨盘、舵 1/2），第 3 帧由 0x200（轮）、0x2FF（舵 3/4）、裁判发送按 `send_cnt % 3` 轮流，各约 333 Hz；底盘电机回传 125 Hz。leg_up 的 CAN1 奇拍发底盘控制帧（500 Hz），偶拍中每 10 拍发超电（100 Hz），其余偶拍交给裁判发送（至多 400 Hz）；mc02 的 FDCAN 带发送 FIFO，jelly_sentry 不受此限
 - 使用普通 loop，不引入操作系统或整车包装类
 
 ## 文件组织
@@ -67,28 +67,28 @@
 
 ## 遥控器映射
 
-- VT13 在 `update()` 内把遥控器与键鼠合成为操控量，app 优先读取：`is_enable`（N、S 挡）、`vx`/`vy`/`wr`、`yaw_speed`/`pitch_speed`、`bullet_speed`、`bullet_freq`、`is_aim`；原始量在 `rc`、`mouse`、`key`，供 fn、pause、校准组合键等 app 专用操作读取
+- VT13 在 `update()` 内把遥控器与键鼠合成为操控量，app 优先读取：`is_enable`（N、S 挡）、`vx`/`vy`/`wr`、`yaw_speed`/`pitch_speed`、`exit_speed`、`feed_rate`、`is_vision`；原始量在 `rc`、`mouse`、`key`，供 fn、pause、校准组合键等 app 专用操作读取
 - 平移与旋转为摇杆或拨轮乘满量程，叠加 W/S、A/D、Shift/Ctrl 键盘斜坡后限幅；按反向键时同向速度先清零再反向加速，松手按减速度回零；加减速度设 `INFINITY` 时一个周期到满量程或归零。斜坡用本类 dt，`DT_MIN`/`DT_MAX` 限幅
-- 云台为摇杆叠加鼠标，无斜坡，限幅到满量程；pitch 抬头为负，与 Classic 云台一致。按住 trigger 时 pitch 摇杆改为弹频倍率（负值反转），否则鼠标左键按弹频；S 挡输出配置弹速；photo 或鼠标右键为自瞄
-- 弹频由鼠标滚轮调节：`mouse_z` 正值为向前/向上滚、负值为向后/向下滚（通信协议 2.2.1）；`last_wheel` 记录上周期值，仅当上周期为 0 且本周期的符号为负/正时减/加一步，连续同号或未经 0 直接换号都不重复触发，结果限幅到 [`bullet_freq_min`, `bullet_freq_max`]
+- 云台为摇杆叠加鼠标，无斜坡，限幅到满量程；pitch 抬头为负，与 Classic 云台一致。按住 trigger 时 pitch 摇杆改为供料频率倍率（负值反转），否则鼠标左键按供料频率；S 挡输出配置出口速度；photo 或鼠标右键为视觉
+- 供料频率由鼠标滚轮调节：`mouse_z` 正值为向前/向上滚、负值为向后/向下滚（通信协议 2.2.1）；`last_wheel` 记录上周期值，仅当上周期为 0 且本周期的符号为负/正时减/加一步，连续同号或未经 0 直接换号都不重复触发，结果限幅到 [`feed_rate_min`, `feed_rate_max`]
 - 断联时原始量、键盘斜坡与操控量全部清零，挡位为 ERR。`set_in_game(true)` 下只保留挡位，收到新的有效帧才更新：两台哨兵与 leg_up 都在正赛期间置位，其余阶段断联全部复位
 - 图传链路的裁判帧与遥控帧混在 VT13 串口：VT13 同一缓冲区按帧头分别校验，0xA5 帧只处理 0x0311（载荷至多 60 B），在串口接收中断内依序调用 `add_0311_callback()` 注册的回调，回调在启动前注册；0x0311 不影响 `is_connect`。机器人发往自定义终端的 0x0310 同样走图传串口，目前未提供发送接口；Referee 不再收发图传链路报文
 - VT13 回调按“协议接收”统一写法（`conventions.md`）在 `rx_fifo` 中分流：`A9 53` 遥控帧按固定长度验 `crc16_referee`、更新 `raw` 和在线计时；`A5` 裁判帧先验 5 字节帧头的 `crc8_referee`，再按载荷长度验整帧 `crc16_referee`。半帧原样保留，错位、超长或校验失败时丢弃 1 字节
-- VT13 的 `Config` 公开且可修改，下次 `update()` 生效；滚轮在 `update()` 内按 `bullet_freq_step` 增减 `config.bullet_freq`；各 app 在实例处给出满量程、加减速度、弹速与弹频默认值
-- steer_sentry（VT13 接 USART6）与 jelly_sentry（VT13 接 USART1）只用 VT13，已移除 FSi6X；控制方式见下节“哨兵控制”。jelly_sentry 云台 pitch 取 `-vt13.pitch_speed`，保持迁移前摇杆上推目标增大的方向；弹频由鼠标滚轮调节，调节后的值同时用于手动和自主射击
+- VT13 的 `Config` 公开且可修改，下次 `update()` 生效；滚轮在 `update()` 内按 `feed_rate_step` 增减 `config.feed_rate`；各 app 在实例处给出满量程、加减速度、出口速度与供料频率默认值
+- steer_sentry（VT13 接 USART6）与 jelly_sentry（VT13 接 USART1）只用 VT13，已移除 FSi6X；控制方式见下节“哨兵控制”。jelly_sentry 云台 pitch 取 `-vt13.pitch_speed`，保持迁移前摇杆上推目标增大的方向；供料频率由鼠标滚轮调节，调节后的值同时用于手动和自主供料
 - FSi6X 只保留在 dummy、leg_down 断联回退与 `examples/rc`，在对应 `.cpp` 直接读取
 
 ## 哨兵控制
 
-- jelly_sentry 的 app 接口只有 `is_sentry_test()`（VT13 fn 置位、pause 清除的场下测试锁存）和 `sentry_active()`（测试模式，或裁判识别为哨兵的正赛）；自主行为集中在 `sentry.cpp` 的 `sentry_chassis()`、`sentry_gimbal()`、`sentry_shooter()`
-- jelly_sentry 整车使能直接取 `vt13.is_enable`（N、S 挡），C 挡和断联时不使能；赛场上 VT13 断联保持挡位，链路抖动不再改变使能。发射机构采用上游正常遥控逻辑：N 挡保持使能但摩擦轮弹速为 0，S 挡开摩擦轮，trigger 或左键给弹频，人工自瞄需视觉开火许可；删除双击强制开火。自主发射由 `sentry_shooter()` 接管：比赛中摩擦轮自动开启；场下测试模式必须手动 S 挡才开摩擦轮，并以 S 挡作为开火批准
+- jelly_sentry 的 app 接口只有 `is_sentry_test()`（VT13 fn 置位、pause 清除的场下测试锁存）和 `sentry_active()`（测试模式，或裁判识别为哨兵的正赛）；自主行为集中在 `sentry.cpp` 的 `sentry_chassis()`、`sentry_gimbal()`、`sentry_feeder()`
+- jelly_sentry 整车使能直接取 `vt13.is_enable`（N、S 挡），C 挡和断联时不使能；赛场上 VT13 断联保持挡位，链路抖动不再改变使能。供料机构采用上游正常遥控逻辑：N 挡保持使能但对辊出口速度为 0，S 挡开对辊，trigger 或左键给供料频率，人工视觉需视觉放行许可；删除双击强制放行。自主供料由 `sentry_feeder()` 接管：比赛中对辊自动开启；场下测试模式必须手动 S 挡才开对辊，并以 S 挡作为放行批准
 - 两车导航速度均按大 yaw 雷达系接收，经负小 yaw 角转到云台系。jelly_sentry 导航在线时始终叠加 VT13 平移，正赛同样叠加，不额外限幅；steer_sentry 叠加后按每轴 ±5 m/s 限幅。两车任一 yaw 反馈丢失时自主底盘停车
 - jelly_sentry 用 `is_go_home` 表示战术状态：默认去中心 `(6.0, -3.8)` m，不依赖裁判 RFID；有效血量 `<100` 回家 `(0.15, -0.15)` m，回满 `maximum_HP` 再出击；目标由 `sentry_chassis()` 每周期写入 `nav.set_target()`
 - jelly_sentry 固定 90 rpm 小陀螺，功率交给自动分配；导航断联后导航量归零，只剩遥控平移。过洞标志暂不处理
 - steer_sentry 自主叠加遥控平移及旋转，非过洞为 120～60 rpm 小陀螺，导航超时后导航量清零、遥控仍可用。血量 ≤120 回家，≥400 再去中心，导航坐标沿用其应用配置
-- 云台人工控制采用摇杆叠加鼠标，R 键掉头，photo 或右键且识别到目标时跟踪。jelly_sentry 自主时不在回家途中且 5 m 内识别到目标才锁定并允许开火，回家立即脱锁并停拨弹；扫描为 yaw 180°/s、pitch 60°/s（编码器 −8°～18° 往返）
-- 小 yaw 保留 ±50° 自瞄优先窗口：允许交战且当前识别到目标时启用；进入窗口保存大轴世界朝向，目标在窗口内时大轴保持，越界由大轴补足。退出窗口后大轴持续追头部目标，小轴回中
-- jelly_sentry 默认弹速 18 m/s、弹频 10 Hz，遥控 yaw/pitch 满量程 720°/s；滚轮在 5～10 Hz 间调弹频。每周期用 `shooter.set_heat(剩余热量, 冷却速率)` 设置裁判输入，再 `update()` 计算热量允许的弹频；默认延迟 0.3 s、热量余量 10、降频增益 0.25
+- 云台人工控制采用摇杆叠加鼠标，R 键掉头，photo 或右键且识别到目标时跟踪。jelly_sentry 自主时不在回家途中且 5 m 内识别到目标才锁定并允许放行，回家立即脱锁并停拨盘；扫描为 yaw 180°/s、pitch 60°/s（编码器 −8°～18° 往返）
+- 小 yaw 保留 ±50° 视觉优先窗口：允许交战且当前识别到目标时启用；进入窗口保存大轴世界朝向，目标在窗口内时大轴保持，越界由大轴补足。退出窗口后大轴持续追头部目标，小轴回中
+- jelly_sentry 默认出口速度 18 m/s、供料频率 10 Hz，遥控 yaw/pitch 满量程 720°/s；滚轮在 5～10 Hz 间调供料频率。每周期用 `feeder.set_heat(剩余热量, 冷却速率)` 设置裁判输入，再 `update()` 计算热量允许的供料频率；默认延迟 0.3 s、热量余量 10、降频增益 0.25
 - yaw 校零在 C 挡按住 fn 与 photo 的按下沿触发，按大 yaw `angle_multi` 更新 offset 并写入 KvStore；steer_sentry 沿用应用标记 `sentry`
 
 ## 持有与更新
@@ -106,44 +106,44 @@
 - `chassis_loop()` 采用上游条件 `vt13.is_enable || sentry_in_game()` 同时设置 DCDC 和放电补偿使能，随后更新裁判输入与超电，再把 `power_chassis_ref` 交给四轮力控底盘；发送由 `app.cpp::send()` 每 10 拍执行一次，目标 100 Hz
 - 超电控制与整车执行器使能分别计算，不再以裁判在线和整车使能额外门控，也不单列赛前只充电分支；`SuperCap` 内部继续处理反馈超时、缓冲能量与放电电压约束
 - 超电实测功率覆盖范围按实车供电支路核对，四轮模型只估计轮电机功率；UI 的 CAP 弧长和整数百分比取 `SuperCap::energy_ratio()`，按（当前电容电压 / 满电电压）² 计算，满电默认 23.85 V，离线显示 0
-- CAP、RPM、BULLET、SHOOT 四段仪表圆弧始终为绿色；整车图中的超电状态框按超电状态着色
+- CAP、RPM、PIECES、INDEX 四段仪表圆弧始终为绿色；整车图中的超电状态框按超电状态着色
 - 实施与验证记录见 `agents/07-power/super_cap/README.md`，硬件联调由用户审计后决定
 
 ## jelly_sentry 双传送带驱动
 
-- 发射机构服从整车使能，C 挡在所有阶段优先失能。正常遥控采用上游逻辑：N 挡保持使能、摩擦轮弹速为 0；S 挡运行两路电机（`vt13.bullet_speed`），拨盘取 `vt13.bullet_freq`，人工自瞄需视觉开火许可。自主时比赛自动开摩擦轮、场下测试需手动 S 挡；回家期间禁拨弹
-- 用户说明 rub1/rub2 为工业传送带转动机构，工程沿用摩擦轮命名。两个 P630 由 app 定义为 `Vesc`，绑定 CAN2，节点 ID 为 `0x21/0x22`
-- `Shooter17mm::update()` 通过 `set_speed()` 设置输出轴目标角速度（rad/s），由 Vesc 换算为 ERPM，使用电调内部速度环
+- 供料机构服从整车使能，C 挡在所有阶段优先失能。正常遥控采用上游逻辑：N 挡保持使能、对辊出口速度为 0；S 挡运行两路电机（`vt13.exit_speed`），拨盘取 `vt13.feed_rate`，人工视觉需视觉放行许可。自主时比赛自动开对辊、场下测试需手动 S 挡；回家期间禁拨盘
+- 两个 P630 由 app 定义为 `Vesc`，绑定 CAN2，节点 ID 为 `0x21/0x22`
+- `Feeder17mm::update()` 通过 `set_speed()` 设置输出轴目标角速度（rad/s），由 Vesc 换算为 ERPM，使用电调内部速度环
 - 整车每 10 ms 发送两路 VESC 指令（各 100 Hz），使能时速度扩展帧 ID 为 0x321/0x322、4 字节大端 ERPM，失能时发送零电流帧
-- Vesc 最大电流为 20 A、reduction 为 7（包含极对数）；rub1 方向 true、rub2 方向 false，实际极对数待核对
+- Vesc 最大电流为 20 A、reduction 为 7（包含极对数）；roll1 方向 true、roll2 方向 false，实际极对数待核对
 
 ## jelly_sentry EL05
 
-- 拨弹 EL05 绑定 CAN2，按 old 分支移植私有扩展帧协议，电机节点0x12、主机节点0x22；使能ID 0x03002212、停止ID 0x04002212、无故障运行反馈ID 0x02801222。两路pitch仍用原标准帧协议
+- 拨盘 EL05 绑定 CAN2，按 old 分支移植私有扩展帧协议，电机节点0x12、主机节点0x22；使能ID 0x03002212、停止ID 0x04002212、无故障运行反馈ID 0x02801222。两路pitch仍用原标准帧协议
 - 电机端配套参数：CAN_ID=18、CAN_MASTER=34、protocol_1=0、CAN_TIMEOUT=20000（约1秒）；此前上位机写入记录为protocol_1=2，需用户核对并改为0后断电重启，主控不在线改参
 - 整车shoot实例控制计算保持1ms，EL05每2拍发送（2ms、500Hz）；失能停止帧、使能帧和周期控制帧均请求状态应答
-- 按用户实测反向要求，shoot在shooter.hpp中显式配置is_invert=true，同步反向力矩指令和位置/速度/力矩反馈；三路方向可分别观察rub1.config.is_invert、rub2.config.is_invert和shoot.config.is_invert
-- 卡滞参数采用上游默认 block_time=0.25 s、reverse_time=0.1 s，拨弹 PID 输出上限为6 N·m；9发/转，实际堵转与退弹效果待上车核对
+- 按用户实测反向要求，feed 在 feeder.hpp 中显式配置 is_invert=true，同步反向力矩指令和位置/速度/力矩反馈；三路方向可分别观察 roll1.config.is_invert、roll2.config.is_invert 和 feed.config.is_invert
+- 卡滞参数采用上游默认 block_time=0.25 s、reverse_time=0.1 s，拨盘 PID 输出上限为6 N·m；9发/转，实际堵转与倒料效果待上车核对
 
 ## jelly_sentry 上游接口适配
 
 - `GimbalFold` 位于 `lib/robot/gimbal_fold.*`，目前仅 jelly_sentry 使用；app 每周期更新 attitude，通过 `gimbal.update(attitude.q, imu.gyro)` 传入四元数与安装修正后的机体系角速度，yaw1 零点由 app 经 KvStore 持久化
-- yaw1/yaw2 反馈按上游：小 yaw 以头部世界 yaw 为外环反馈、`(q * gyro).z()` 经一阶低通后为速度内环反馈；大 yaw 以头部世界 yaw 减小 yaw 编码器角为外环反馈，以滤波后的世界 Z 角速度减小 yaw 编码器速度为内环反馈。`gimbal.hpp` 的 `yaw_gyro_fc` 当前为 50 Hz，0 直通；失能、离线与恢复首周期同步原始测量。删除 ECD 模式与 `set_chassis_wr()` 前馈，保留本地自瞄窗口
+- yaw1/yaw2 反馈按上游：小 yaw 以头部世界 yaw 为外环反馈、`(q * gyro).z()` 经一阶低通后为速度内环反馈；大 yaw 以头部世界 yaw 减小 yaw 编码器角为外环反馈，以滤波后的世界 Z 角速度减小 yaw 编码器速度为内环反馈。`gimbal.hpp` 的 `yaw_gyro_fc` 当前为 50 Hz，0 直通；失能、离线与恢复首周期同步原始测量。删除 ECD 模式与 `set_chassis_wr()` 前馈，保留本地视觉窗口
 - yaw 轴要求大小 yaw 同时在线；不可控或恢复首帧目标跟随实测、清 PID、输出零。小 yaw 实测达到 ±50° 时截断向外输出，保留回程；窗口内大轴保持世界朝向，越界补足，退出窗口追头部目标使小轴回中。大轴速度分解按大小 yaw 轴近似世界竖直处理，倾斜/横滚工况需验证
 - pitch2 保留本地控制：世界 pitch 目标按 IMU 与编码器差值换算，钳制编码器目标，位置环输出叠加未触限时的 `pitch_speed`，速度内环反馈为 `motor.pitch2.speed`；叠加重力补偿并跟踪电机实际限幅结果。保留速度 PID `kp=0.50558, ki=2, kd=0.02, ff=-1.55, max_i=0.4, max_out=5, err_fc=10` 与位置环 `kp=20, max_out=720°/s`
 - 公开观测与配置接口统一上游命名：头部 `yaw.ref/measure/ecd_measure`、`pitch.ref/measure/ecd_ref/ecd_measure`。大小 yaw 当前四组 PID 参数已从 Ember 保存，数值及证据见 `agents/06-sentry/yaw_pid/README.md`；pitch2 参数保持原值。yaw 可选加速度规划默认 `INFINITY` 关闭
 - IMU 按上游标定：传感器系零偏 XYZ 为 `(0.00412, 0.00166, 0.00212)` rad/s，重力模长 `9.80907 m/s²`，安装 yaw/pitch/roll 为 −90°/0°/180°，使用默认恒温 45 ℃
 - 大 yaw、pitch1、pitch2 的原生输出单位为 N·m，小 yaw 7025 为 A；pitch1 固定失能。底盘由 app 更新超电后传入 `power_chassis_ref`
-- 受击方向与实测弹速读取裁判公开只读的 `hurt_data`、`hurt_sequence`、`shoot_data`；受击按装甲 ID 换算到 IMU 参考系锁存 1 s，再转到头部方向显示
-- 两台哨兵与 leg_up 在 `referee_loop()` 填写 `ui` 公开字段，再 `ui.update(referee_sender)`。电机状态：离线粉、主动失能白、过热橙、达妙错误黄、正常绿；未使用槽位白。`aim` 显示未使能白、在线绿、断联粉。超电离线粉、OFF 白、CHARGE 青、BOOST 绿，低于放电截止值时青色；弹频提示条满量程 10 Hz
+- 受击方向与实测出口速度读取裁判公开只读的 `hurt_data`、`hurt_sequence`、`shoot_data`；受击按装甲 ID 换算到 IMU 参考系锁存 1 s，再转到头部方向显示
+- 两台哨兵与 leg_up 在 `referee_loop()` 填写 `ui` 公开字段，再 `ui.update(referee_sender)`。电机状态：离线粉、主动失能白、过热橙、达妙错误黄、正常绿；未使用槽位白。`vision` 显示未使能白、在线绿、断联粉。超电离线粉、OFF 白、CHARGE 青、BOOST 绿，低于放电截止值时青色；供料频率提示条满量程 10 Hz
 - 独立 `examples-motor` 台架示例通过 SWD 查看 `motor_status_color`：断连粉、失能或零目标白、过热橙；其余状态下转速偏差超过 5 rpm 为青，达标为绿。该观察量不参与实车 HUD
 
 ## jelly_sentry 导航与 pitch1
 
-- CDC1 用于 Aim 收发，CDC2 接 Nav 的导航下行帧（`A3`，24 字节）。点位与控制流程集中于 `sentry.cpp`
+- CDC1 用于 Vision 收发，CDC2 接 Nav 的导航下行帧（`A3`，24 字节）。点位与控制流程集中于 `sentry.cpp`
 - 导航使用雷达系速度，负小 yaw 转到头部系后始终叠加遥控平移；固定 90 rpm 小陀螺。导航断联后导航量归零，只剩遥控平移
 - pitch1 全程失能，清 PID 并写零输出，保留反馈与失能帧发送
-- pitch2 编码器软限位为 −0.14～0.314 rad，扫描与目标限幅共用此范围；速度内环与 PID 保留本地。yaw1/yaw2 反馈与接口采用上游，保留本地 ±50° 自瞄窗口
+- pitch2 编码器软限位为 −0.14～0.314 rad，扫描与目标限幅共用此范围；速度内环与 PID 保留本地。yaw1/yaw2 反馈与接口采用上游，保留本地 ±50° 视觉窗口
 - 协议、坐标公式、过洞标志和离线处理详见 `agents/05-comm/minipc.md`；验证见对应任务记录
 
 ## jelly_sentry CAN 发送调度
@@ -152,12 +152,12 @@
 - 大 yaw `is_invert=true`，小 yaw `is_invert=false`；小 yaw 中位原始角度 `offset=3.192 rad`，更新固件后低输出核对合成角与 IMU 航向方向和中位
 - 控制计算 1 kHz；固定发送分频：大 yaw、pitch2 各 1 kHz，pitch1 250 Hz，EL05 500 Hz，小 yaw `send()` 500 Hz，双传送带与超电各 100 Hz
 - 小 yaw 发送内部交替电流命令 0xA1 与读角度 0x94，各 250 Hz；pitch1 固定发送失能帧。失能、使能和清错帧替换当次发送，不额外增加频率
-- Aim/Nav 分别经 CDC1/CDC2 错拍各 250 Hz；导航上行沿上游固定发送节拍，yaw1 离线时发送保持的最后角度
+- Vision/Nav 分别经 CDC1/CDC2 错拍各 250 Hz；导航上行沿上游固定发送节拍，yaw1 离线时发送保持的最后角度
 - CAN2 自动重发与发送 FIFO 沿用用户生成配置，本轮不修改 `.ioc` 或生成代码。上述频率为按 1 ms 主循环计算的目标值，真实发送、反馈周期与总线负载待上板核对
 
 ## 轮腿上下板通信
 
-- 上板 MiniPC 用 CDC1 收发自瞄帧，每 5 拍上报云台姿态、阵营和裁判实测弹速。按住 photo 或鼠标右键且识别到目标时，云台跟踪视觉世界 yaw/pitch；目标丢失、断联或退出自瞄时恢复摇杆与鼠标控制；R 键按下沿 `turn_yaw(180°)`。自瞄模式下仅有目标且视觉批准时才放行 VT13 弹频。协议见 `minipc.md`
+- 上板 MiniPC 用 CDC1 收发视觉帧，每 5 拍上报云台姿态、阵营和裁判实测出口速度。按住 photo 或鼠标右键且识别到目标时，云台跟踪视觉世界 yaw/pitch；目标丢失、断联或退出视觉时恢复摇杆与鼠标控制；R 键按下沿 `turn_yaw(180°)`。视觉模式下仅有目标且视觉批准时才放行 VT13 供料频率。协议见 `minipc.md`
 
 - 上下板 Can(1) 经滑环连接，与下板全部电机、上板管理的超电共用 CAN1；两板通过 `../leg_protocol.hpp` 引用共享文件 `app/leg/leg_protocol.hpp`，包含按发送方命名的 `UP_ID = 0x02`、`DOWN_ID = 0x03` 和报文布局。上板控制帧 8 字节（使能、批准自救、跳跃、速度、yaw、腿长、功率目标），500 Hz；下板状态帧 4 字节（底盘倒地、实测航向角速度、6 个电机状态），250 Hz
 - 共享协议文件统一定义 `LegUpFrame`、`LegDownFrame`、物理单位、`pack()` 与 `unpack()`；`Raw` 位域与解码后成员同序，编解码在 `pack()`、`unpack()` 内用局部 `Raw` 完成，不保存原始帧；位域按 arm-none-eabi-gcc 布局，主机 MinGW 测试加 `-mno-ms-bitfields`。解包先检查 ID 和长度，失败保持原数据。腿长为连续数值 `leg_length`（m），以 9 位无符号毫米数传输，范围 0..0.511 m；协议中没有腿长档位表。功率目标 `power_ref` 11 位 0.25 W/LSB，四舍五入，有限值范围 0..511.5 W，2047 表示不限功率（`INFINITY`）。`LegProtocol<TxFrame, RxFrame>` 封装发送帧、接收帧、在线状态与超时：构造时向 Can 注册回调，`update()` 超时清接收数据，`send()` 组帧发送；上板用 `LegUpProtocol`、下板用 `LegDownProtocol`，两板 `chassis_loop()` 直接读写 `leg_protocol` 字段，发送仍按 `app.cpp` 的拍数调用 `leg_protocol.send()`；回归测试检查共享文件引用与编解码
@@ -174,4 +174,4 @@
 - `leg_down` 使用 `ChassisLeg::Config` 的质量、气弹簧推力、轮腿几何和额定轮速默认值；App 只绑定三组 PID 参数和 LQR 三张表，均定义在 `lib/robot/chassis_leg_lqr.hpp`（`LQR_FIT`、`LQR_POSTURE_FIT`、`LQR_R`，由 `agents/04-leg/lqr/gen_lqr_fit.py` 按同一 Q/R 生成）。默认轮速 65 rad/s、轮半径 0.06 m，对应直行目标上限 3.9 m/s
 - `ChassisLeg::calc_lqr()` 先把遥控目标按 `wheel_work_speed × 轮半径` 等比缩小，再按四路额定力矩分配：十项贡献分运动四项（位移、前进速度、航向、旋转速度）与姿态六项（两腿角及角速度、俯仰及角速度），四路都在限幅内时原样下发；超限时姿态组优先，运动组乘同一个最大可行比例，全不可行时运动归零再整体缩小姿态组。腿摆上限由当拍轴向力矩折成两关节剩余余量，跳跃期间不做分配，下发仍由电机自身力矩限幅兜底
 - 额定分配后按双轮净机械功率 `Σ Tw·ω ≤ power_ref` 修正（仿真 wheel_leg_lab `limit_wheel_power()` 的闭式投影）：未超或制动时原样下发；超出时取腿部映射 `M = D·C⁻¹`（C 为两轮对俯仰角速度、旋转速度的增益，D 为两腿稳姿态俯仰角速度增益与原腿增益之差、撤回的腿旋转速度项），`H = R轮 + Mᵀ·R腿·M`，轮力矩沿 `H⁻¹·ω` 投影到功率线；越过轮额定区间时从同比缩小点向投影点截取，两腿加 `M·轮缺口` 后再限到摆动额定区间。功率口径只计两轮机械功率，关节功率与铜耗由超电和缓冲能量承担；跳跃期间不修正。主机对照见 `agents/04-leg/power_alloc/`
-- leg_up 发射机构按裁判剩余热量和冷却速率降频，`heat_delay`、`heat_gain`、`heat_reserve` 待上车整定；UI 的 yaw 相对角取 `yaw.angle`，世界 yaw/pitch 取 GimbalClassic 的 `angle_measure`，受击方向按“云台世界 yaw − yaw 电机角”换算底盘航向后锁存，底盘转速显示下板回传的 `down.wr`；下板通信、使能与倒地显示在 `yaw1`，6 个底盘电机状态显示在 `w1`~`w4`、`s1`~`s4`
+- leg_up 供料机构按裁判剩余热量和冷却速率降频，`heat_delay`、`heat_gain`、`heat_reserve` 待上车整定；UI 的 yaw 相对角取 `yaw.angle`，世界 yaw/pitch 取 GimbalClassic 的 `angle_measure`，受击方向按“云台世界 yaw − yaw 电机角”换算底盘航向后锁存，底盘转速显示下板回传的 `down.wr`；下板通信、使能与倒地显示在 `yaw1`，6 个底盘电机状态显示在 `w1`~`w4`、`s1`~`s4`

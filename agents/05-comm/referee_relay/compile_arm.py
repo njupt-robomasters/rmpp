@@ -13,8 +13,8 @@ JOBS = {
     "leg-leg_down": ["lib/referee/referee_relay.cpp", "lib/referee/referee.cpp", "lib/referee/referee_sender.cpp",
                      "lib/referee/robot_ui.cpp", "lib/rc/vt13.cpp",
                      "app/leg/leg_down/app.cpp", "app/leg/leg_down/chassis.cpp"],
-    "leg-leg_up": ["app/leg/leg_up/app.cpp", "app/leg/leg_up/chassis.cpp", "app/leg/leg_up/gimbal.cpp", "app/leg/leg_up/shooter.cpp"],
-    "steer_sentry": ["app/steer_sentry/app.cpp", "app/steer_sentry/chassis.cpp", "app/steer_sentry/gimbal.cpp", "app/steer_sentry/shooter.cpp",
+    "leg-leg_up": ["app/leg/leg_up/app.cpp", "app/leg/leg_up/chassis.cpp", "app/leg/leg_up/gimbal.cpp", "app/leg/leg_up/feeder.cpp"],
+    "steer_sentry": ["app/steer_sentry/app.cpp", "app/steer_sentry/chassis.cpp", "app/steer_sentry/gimbal.cpp", "app/steer_sentry/feeder.cpp",
                "app/examples/referee/app.cpp"],
 }
 

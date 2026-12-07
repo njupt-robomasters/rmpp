@@ -2,9 +2,9 @@
 #include "app.hpp"
 #include "bsp/irq_lock.hpp"
 #include "chassis.hpp"
+#include "feeder.hpp"
 #include "gimbal.hpp"
 #include "minipc.hpp"
-#include "shooter.hpp"
 #include <algorithm>
 #include <cmath>
 
@@ -14,7 +14,7 @@ static bool has_hurt = false;
 static Angle hurt_dir;
 static Timer hurt_timer; // 上次受击后重新开始
 
-// 自瞄状态：未使能白色，在线绿色，断联粉色
+// 视觉状态：未使能白色，在线绿色，断联粉色
 static RobotUi::Color connect_color(const bool is_enable, const bool is_connect) {
     if (!is_enable)
         return RobotUi::WHITE;
@@ -64,8 +64,8 @@ void referee_loop() {
     ui.hurt_dir = hurt_dir - gimbal.yaw.measure; // 相对云台
     {
         const IrqLock lock;
-        ui.is_aim_detect = aim.is_detect;
-        ui.aim = connect_color(vt13.is_enable, aim.is_connect); // 自瞄
+        ui.is_vision_detect = vision.is_detect;
+        ui.vision = connect_color(vt13.is_enable, vision.is_connect); // 视觉
     }
     ui.super_cap = super_cap.energy_ratio();
     if (!super_cap.is_connect)
@@ -77,8 +77,8 @@ void referee_loop() {
     else
         ui.cap = super_cap.is_cap_voltage_low() ? RobotUi::CYAN : RobotUi::GREEN;
     ui.chassis_wr = std::isfinite(chassis.wr.measure) ? chassis.wr.measure : 0; // 反馈未知时显示 0
-    ui.bullet_freq = vt13.config.bullet_freq;                                   // 弹频，滚轮调节
-    ui.shoot_output = shoot.torque;                                             // 拨弹电机力矩
+    ui.feed_rate = vt13.config.feed_rate;                                       // 供料频率，滚轮调节
+    ui.feed_output = feed.torque;                                               // 拨盘电机力矩
     ui.w1 = motor_color(w1.status(MOTOR_OVERHEAT));                             // 底盘
     ui.w2 = motor_color(w2.status(MOTOR_OVERHEAT));
     ui.w3 = motor_color(w3.status(MOTOR_OVERHEAT));
@@ -87,9 +87,9 @@ void referee_loop() {
     ui.yaw2 = motor_color(yaw2.status(MOTOR_OVERHEAT));
     ui.pitch1 = motor_color(pitch1.status(MOTOR_OVERHEAT));
     ui.pitch2 = motor_color(pitch2.status(MOTOR_OVERHEAT));
-    ui.rub_left_stage1 = ui.rub_left_stage2 = motor_color(rub1.status(MOTOR_OVERHEAT, shooter.bullet_speed.ref != 0)); // 发射机构
-    ui.rub_right_stage1 = ui.rub_right_stage2 = motor_color(rub2.status(MOTOR_OVERHEAT, shooter.bullet_speed.ref != 0));
-    ui.shoot = motor_color(shoot.status(MOTOR_OVERHEAT));
+    ui.roll_left_stage1 = ui.roll_left_stage2 = motor_color(roll1.status(MOTOR_OVERHEAT, feeder.exit_speed.ref != 0)); // 供料机构
+    ui.roll_right_stage1 = ui.roll_right_stage2 = motor_color(roll2.status(MOTOR_OVERHEAT, feeder.exit_speed.ref != 0));
+    ui.feed = motor_color(feed.status(MOTOR_OVERHEAT));
     ui.update(referee_sender);
 }
 

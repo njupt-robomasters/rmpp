@@ -110,12 +110,12 @@ struct VT13 {
 
     struct {
         float vxy_max = 5, wr_max = 120 * rpm, yaw_speed_max = 720 * deg_s;
-        float bullet_speed = 18, bullet_freq = 10;
+        float exit_speed = 18, feed_rate = 10;
     } config;
 
-    bool is_enable = true, is_connect = true, is_aim = false;
+    bool is_enable = true, is_connect = true, is_vision = false;
     float vx = 0, vy = 0, wr = 0, yaw_speed = 0, pitch_speed = 0;
-    float bullet_speed = 0, bullet_freq = 0;
+    float exit_speed = 0, feed_rate = 0;
 };
 
 inline ChassisMatrix chassis;
@@ -195,7 +195,7 @@ inline struct {
 } imu;
 
 inline struct {
-    bool is_detect = false, is_fire = false;
+    bool is_detect = false, is_feed = false;
     Angle yaw, pitch;
     float distance = 10;
 
@@ -204,7 +204,7 @@ inline struct {
     void set_attitude(const Quaternionf&) {}
 
     void set_referee(bool, float) {}
-} aim;
+} vision;
 
 inline struct {
     void write(const char*, float) {}
@@ -221,26 +221,26 @@ inline bool test_active = true;
 
 inline struct {
     bool enabled = false;
-    float bullet_speed = 0, bullet_freq = 0;
+    float exit_speed = 0, feed_rate = 0;
 
     void set_enable(const bool value) {
         enabled = value;
     }
 
-    void set_bullet_speed(const float value) {
-        bullet_speed = value;
+    void set_exit_speed(const float value) {
+        exit_speed = value;
     }
 
-    void set_bullet_freq(const float value) {
-        bullet_freq = value;
+    void set_feed_rate(const float value) {
+        feed_rate = value;
     }
 
     void set_heat(float, float) {}
 
     void update() {}
-} shooter;
+} feeder;
 
 void chassis_loop();
 void minipc_loop();
 void gimbal_loop();
-void shooter_loop();
+void feeder_loop();

@@ -32,12 +32,12 @@ class VT13 {
         // 云台：摇杆满量程与合成角速度上限，rad/s
         float yaw_speed_max = 0, pitch_speed_max = 0;
 
-        // 发射：S 挡弹速，m/s；弹频默认值与滚轮调节范围、步进，发/秒
-        float bullet_speed = 0;
-        float bullet_freq = 0;      // 弹频，发/秒；滚轮在 [min, max] 内按 step 调节
-        float bullet_freq_min = 5;  // 最低弹频，发/秒
-        float bullet_freq_max = 10; // 最高弹频，发/秒
-        float bullet_freq_step = 5; // 每格滚轮调整量，发/秒
+        // 供料：S 挡出口速度，m/s；供料频率默认值与滚轮调节范围、步进，件/秒
+        float exit_speed = 0;
+        float feed_rate = 0;      // 供料频率，件/秒；滚轮在 [min, max] 内按 step 调节
+        float feed_rate_min = 5;  // 最低供料频率，件/秒
+        float feed_rate_max = 10; // 最高供料频率，件/秒
+        float feed_rate_step = 5; // 每格滚轮调整量，件/秒
     } config;
 
     enum Mode {
@@ -55,9 +55,9 @@ class VT13 {
     float vx = 0, vy = 0;                 // 平移速度，m/s；x 前、y 左
     float wr = 0;                         // 旋转角速度，rad/s；逆时针为正
     float yaw_speed = 0, pitch_speed = 0; // 云台角速度，rad/s；yaw 逆时针为正，pitch 抬头为负
-    float bullet_speed = 0;               // 弹速，m/s；S 挡开摩擦轮
-    float bullet_freq = 0;                // 弹频，发/秒；负值反转拨弹
-    bool is_aim = false;                  // 自瞄
+    float exit_speed = 0;                 // 出口速度，m/s；S 挡开对辊
+    float feed_rate = 0;                  // 供料频率，件/秒；负值反转拨盘
+    bool is_vision = false;               // 视觉
 
     // 原始输入，接收回调解析，断联时复位
     struct Rc {

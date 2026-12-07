@@ -1,11 +1,11 @@
 #include "app.hpp"
 #include "bsp/monitor.hpp"
 #include "chassis.hpp"
+#include "feeder.hpp"
 #include "gimbal.hpp"
 #include "melody/music/c5d5g5.hpp"
 #include "minipc.hpp"
 #include "referee.hpp"
-#include "shooter.hpp"
 
 static void setup() {
     melody.play(C5D5G5);
@@ -25,10 +25,10 @@ static void send() {
         referee_sender.send();
     }
 
-    // CAN2：摩擦轮 100 Hz，其余拍 yaw、pitch 与拨弹
+    // CAN2：对辊 100 Hz，其余拍 yaw、pitch 与拨盘
     if (send_cnt % 10 == 0) {
-        rub1.send();
-        rub2.send();
+        roll1.send();
+        roll2.send();
     } else {
         CanFrame frame1fe{.id = 0x1fe, .size = 8};
         yaw.write_can_frame(frame1fe);
@@ -36,13 +36,13 @@ static void send() {
         Can(2).send(frame1fe);
 
         CanFrame frame200{.id = 0x200, .size = 8};
-        shoot.write_can_frame(frame200);
+        feed.write_can_frame(frame200);
         Can(2).send(frame200);
     }
 
     // CDC
-    if (send_cnt % 4 == 0) // 自瞄 250 Hz
-        aim.send();
+    if (send_cnt % 4 == 0) // 视觉 250 Hz
+        vision.send();
 }
 
 static void loop() {
@@ -54,7 +54,7 @@ static void loop() {
     minipc_loop();
     chassis_loop();
     gimbal_loop();
-    shooter_loop();
+    feeder_loop();
 
     send();
 }

@@ -3,10 +3,10 @@
 目标热量 target = (10·ref − c)·delay + reserve，低于目标按 gain 降频；
 热量包每 100 ms 更新，控制器看到的是 delay 之前的剩余热量。
 
-用法：python agents/03-control/shooter/heat_sim.py
+用法：python agents/03-control/feeder/heat_sim.py
 """
 
-SHOT = 10.0  # 17mm 单发热量，heat
+SHOT = 10.0  # 17mm 单件热量，heat
 LIMIT = 240.0  # 热量上限，heat
 DELAY = 0.3  # 链路延迟，s
 RESERVE = 10.0  # 保留热量，heat

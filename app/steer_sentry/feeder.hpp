@@ -2,10 +2,10 @@
 
 #include "motor/m3508.hpp"
 #include "motor/vesc.hpp"
-#include "robot/shooter_17mm.hpp"
+#include "robot/feeder_17mm.hpp"
 
-// 摩擦轮，释放转速取 Vesc 默认 60 rpm
-inline Vesc rub1({
+// 对辊，释放转速取 Vesc 默认 60 rpm
+inline Vesc roll1({
     .can = Can(2),
     .tx_id = 0x21,
     .rx_id = 0x21,
@@ -14,7 +14,7 @@ inline Vesc rub1({
     .reduction = M3508::REDUCTION,
 });
 
-inline Vesc rub2({
+inline Vesc roll2({
     .can = Can(2),
     .tx_id = 0x22,
     .rx_id = 0x22,
@@ -23,12 +23,12 @@ inline Vesc rub2({
     .reduction = M3508::REDUCTION,
 });
 
-// 拨弹电机
-inline Pid::Config shoot_pid_config = {
+// 拨盘电机
+inline Pid::Config feed_pid_config = {
     .kp = (20) / (40 * rpm),
     .max_out = 20,
 };
-inline M3508 shoot({
+inline M3508 feed({
     .can = Can(1),
     .rx_id = 0x206,
     .max_torque = M3508::MAX_TORQUE / M3508::REDUCTION * (268.0f / 17.0f),
@@ -36,10 +36,10 @@ inline M3508 shoot({
     .is_invert = false,
 });
 
-// 发射机构
-inline Shooter17mm shooter({rub1, rub2, shoot}, {
-                                                    .shoot_pid_config = &shoot_pid_config,
-                                                    .bullet_per_angle = 9.0f * (41.0f / 50.0f) * (1.0f / rev),
-                                                });
+// 供料机构
+inline Feeder17mm feeder({roll1, roll2, feed}, {
+                                                   .feed_pid_config = &feed_pid_config,
+                                                   .piece_per_angle = 9.0f * (41.0f / 50.0f) * (1.0f / rev),
+                                               });
 
-void shooter_loop(bool is_fire);
+void feeder_loop(bool is_feed);

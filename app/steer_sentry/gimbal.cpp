@@ -12,13 +12,13 @@ static Timer lock_lost_timer;      // 识别到有效目标时重新开始
 
 static bool last_calib = false, last_r = false;
 
-// VT13：摇杆叠加鼠标；R 键掉头；photo 或鼠标右键自瞄，识别到目标时跟随视觉角度；裁判自检阶段 yaw 叠加匀速旋转
+// VT13：摇杆叠加鼠标；R 键掉头；photo 或鼠标右键视觉，识别到目标时跟随视觉角度；裁判自检阶段 yaw 叠加匀速旋转
 static void control_by_vt13(const bool is_detect, const Angle target_yaw, const Angle target_pitch) {
     if (vt13.key.r && !last_r)
         gimbal.turn_yaw(180 * deg);
     last_r = vt13.key.r;
 
-    if (vt13.is_aim && is_detect) {
+    if (vt13.is_vision && is_detect) {
         gimbal.set_angle(target_yaw, target_pitch);
     } else {
         float yaw_speed = vt13.yaw_speed;
@@ -30,7 +30,7 @@ static void control_by_vt13(const bool is_detect, const Angle target_yaw, const 
 }
 
 // 自主：有效距离内识别到目标即锁定并跟随视觉角度，脱锁超时或低血量回到扫描
-// photo 或鼠标右键且识别到目标时人工自瞄优先，直接跟随视觉角度
+// photo 或鼠标右键且识别到目标时人工视觉优先，直接跟随视觉角度
 static void control_by_auto(const bool is_detect, const Angle target_yaw, const Angle target_pitch, const float distance) {
     const bool has_target = is_detect && distance <= LOCK_DISTANCE;
     const bool is_low_hp = referee.robot_status.current_HP <= GO_HOME_HP;
@@ -43,7 +43,7 @@ static void control_by_auto(const bool is_detect, const Angle target_yaw, const 
         is_lock = false;
     }
 
-    if (vt13.is_aim && is_detect) {
+    if (vt13.is_vision && is_detect) {
         gimbal.set_angle(target_yaw, target_pitch);
     } else if (is_lock) {
         gimbal.set_angle(lock_yaw, lock_pitch);

@@ -16,17 +16,17 @@
 - 目录：`git mv app/sentry app/steer_sentry`，预设 `sentry` → `steer_sentry`；KvStore 标记保留 `"sentry"`，避免格式化已标定的 yaw 零位
 - 结构：两台哨兵 `app.hpp` 只放共享设备与 `rc_fn()`、`sentry_in_game()`、`sentry_active()`、`sentry_enable()`；模块 `.cpp` 先包含自身头再按需包含其他头
 - 发送：leg_up、leg_down、dummy、两台哨兵、examples/motor 均拆出 `send()`；leg_down 因底盘计算拍需与发送拍一致，`send_cnt` 改为文件作用域并在 `send()` 末尾递增
-- lib：`Aim` 删除 `insta360` 与其计时器；`Referee` 删除无人使用的 `hurt_timer`（受击判断改用 `hurt_sequence`）；`GimbalDualYaw` 增加 `turn_yaw()`
-- 删除：steer_sentry 未被引用的 `yaw1_pid`、Ozone 注释宏；UI 中重复填写的 rub3/rub4
+- lib：`Vision` 删除 `insta360` 与其计时器；`Referee` 删除无人使用的 `hurt_timer`（受击判断改用 `hurt_sequence`）；`GimbalDualYaw` 增加 `turn_yaw()`
+- 删除：steer_sentry 未被引用的 `yaw1_pid`、Ozone 注释宏；UI 中重复填写的 roll3/roll4
 
 ## 行为变化
 
 - 自主时不再叠加 VT13 操控量，也不再允许人工接管导航；VT13 模式下底盘固定分离模式（原 fn 打开跟随，现 fn 进入自主）
-- steer_sentry：导航坐标转换由 `+yaw2.angle` 改为 `−gimbal.yaw2.measure`，与 jelly_sentry 及 `minipc.md` 推导一致；增加 flag 仲裁（flag 0 跟随模式，未配跟随 PID 只平移）、Nav/yaw 离线停止、VT13 C 挡优先失能、N 挡发射失能、受击方向显示
+- steer_sentry：导航坐标转换由 `+yaw2.angle` 改为 `−gimbal.yaw2.measure`，与 jelly_sentry 及 `minipc.md` 推导一致；增加 flag 仲裁（flag 0 跟随模式，未配跟随 PID 只平移）、Nav/yaw 离线停止、VT13 C 挡优先失能、N 挡供料失能、受击方向显示
 - jelly_sentry：删除 FSi6X 后超电只按裁判连接、VT13 挡位与比赛阶段选择模式
-- 自主射击：摩擦轮常开，视觉开火许可时按最高弹频（原比赛外 fn 测试时摩擦轮需 VT13 S 挡）
+- 自主供料：对辊常开，视觉放行许可时按最高供料频率（原比赛外 fn 测试时对辊需 VT13 S 挡）
 - 自主云台：低血量时不锁定（与原状态机等效），删除全景相机检查分支
-- leg_up：超电按裁判功率上限与缓冲能量折算；发射机构接入剩余热量和冷却速率，按热量降频，参数待上车整定；UI 已接入
+- leg_up：超电按裁判功率上限与缓冲能量折算；供料机构接入剩余热量和冷却速率，按热量降频，参数待上车整定；UI 已接入
 
 ## 修复
 
@@ -47,5 +47,5 @@
 ## 上车核对
 
 - steer_sentry：导航坐标符号（小 yaw 左转 90° 时雷达系向前应对应云台系向右）；CAN1 轮流发送后轮、舵、大 yaw 在线状态与裁判 UI 刷新
-- 两台哨兵：fn 测试自主时摩擦轮常开；N 挡发射失能；自检阶段 yaw 旋转
+- 两台哨兵：fn 测试自主时对辊常开；N 挡供料失能；自检阶段 yaw 旋转
 - leg_up：CAN1 加裁判发送后的总线负载与下板关节在线状态；UI 刷新率、受击方向；裁判功率上限下的底盘表现；热量保护阈值

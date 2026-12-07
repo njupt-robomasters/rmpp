@@ -1,4 +1,4 @@
-"""VT13 操控量主机测试：用 Timer、Uart 替身编译实际 lib/rc/vt13.cpp 与 CRC，覆盖帧解析、键盘斜坡、云台、发射、断联与 0x0311 回调。"""
+"""VT13 操控量主机测试：用 Timer、Uart 替身编译实际 lib/rc/vt13.cpp 与 CRC，覆盖帧解析、键盘斜坡、云台、供料、断联与 0x0311 回调。"""
 
 from pathlib import Path
 import subprocess
@@ -108,9 +108,9 @@ int main() {
         .dr = 40.0f,
         .yaw_speed_max = 6.0f,
         .pitch_speed_max = 3.0f,
-        .bullet_speed = 25.0f,
-        .bullet_freq = 10.0f,
-        .bullet_freq_max = 15.0f, // 滚轮量程按测试用 15 发/秒，生产默认 5~10
+        .exit_speed = 25.0f,
+        .feed_rate = 10.0f,
+        .feed_rate_max = 15.0f, // 滚轮量程按测试用 15 件/秒，生产默认 5~10
     });
     const auto step = [&](const int n = 1) {
         for (int i = 0; i < n; i++) {
@@ -122,7 +122,7 @@ int main() {
     // 上电未连接：全部为 0
     step();
     assert(!vt13.is_connect && !vt13.is_enable && vt13.rc.mode == VT13::ERR);
-    assert(vt13.vx == 0 && vt13.bullet_speed == 0 && vt13.bullet_freq == 0);
+    assert(vt13.vx == 0 && vt13.exit_speed == 0 && vt13.feed_rate == 0);
 
     // 帧解析：N 挡、右摇杆上推满量程、左摇杆上推半量程
     Input in;
@@ -132,7 +132,7 @@ int main() {
     step();
     assert(vt13.is_connect && vt13.is_enable && vt13.rc.mode == VT13::N);
     assert(near(vt13.rc.x, 1) && near(vt13.vx, 2) && vt13.vy == 0);
-    assert(near(vt13.pitch_speed, -1.5f) && vt13.bullet_speed == 0 && vt13.bullet_freq == 0);
+    assert(near(vt13.pitch_speed, -1.5f) && vt13.exit_speed == 0 && vt13.feed_rate == 0);
 
     // W 斜坡：摇杆归零后按 10 m/s^2 加速 100 ms
     in = {};
@@ -193,76 +193,67 @@ int main() {
     step();
     assert(near(vt13.wr, 2.0f) && near(vt13.yaw_speed, 6.0f) && near(vt13.pitch_speed, -3.0f));
 
-    // trigger：pitch 摇杆改为弹频倍率，鼠标 pitch 仍控制云台
+    // trigger：pitch 摇杆改为供料频率倍率，鼠标 pitch 仍控制云台
     in = {};
     in.trigger = true;
     in.ch[2] = 1024 - 330;
     in.mouse_y = 270;
     send(in);
     step();
-    assert(near(vt13.bullet_freq, -5.0f) && near(vt13.pitch_speed, -1.5f));
+    assert(near(vt13.feed_rate, -5.0f) && near(vt13.pitch_speed, -1.5f));
 
-    // N 挡鼠标左键不发弹；trigger 保持原行为
+    // N 挡鼠标左键不供料；trigger 保持原行为
     in = {};
     in.left = true;
     send(in);
     step();
-    assert(vt13.bullet_freq == 0);
+    assert(vt13.feed_rate == 0);
     in.trigger = true;
     send(in);
     step();
-    assert(vt13.bullet_freq == 0);
+    assert(vt13.feed_rate == 0);
 
-    // S 挡鼠标左键按最高弹频
+    // S 挡鼠标左键按最高供料频率
     in = {};
     in.mode = 2;
     in.left = true;
     send(in);
     step();
-    assert(near(vt13.bullet_freq, 10.0f));
+    assert(near(vt13.feed_rate, 10.0f));
 
-    // app 修改最高弹频后下次 update 生效
+    // app 修改最高供料频率后下次 update 生效
     in = {};
     in.mode = 2;
     in.left = true;
     send(in);
-    vt13.config.bullet_freq = 15.0f;
+    vt13.config.feed_rate = 15.0f;
     step();
-    assert(near(vt13.bullet_freq, 15.0f));
+    assert(near(vt13.feed_rate, 15.0f));
 
-    // 滚轮弹频：由 0 上跳加一步、下跳减一步，同号保持与未经 0 不改变，回 0 不变，限幅到 [5, 15]
-    vt13.config.bullet_freq = 10.0f;
+    // 滚轮供料频率：由 0 上跳加一步、下跳减一步，同号保持与未经 0 不改变，回 0 不变，限幅到 [5, 15]
+    vt13.config.feed_rate = 10.0f;
     in = {};
     in.mouse_z = 1;
     send(in);
     step();
-    assert(near(vt13.config.bullet_freq, 15.0f)); // 0 → +1 加一步
+    assert(near(vt13.config.feed_rate, 15.0f)); // 0 → +1 加一步
     step();
-    assert(near(vt13.config.bullet_freq, 15.0f)); // 保持正值不重复触发
+    assert(near(vt13.config.feed_rate, 15.0f)); // 保持正值不重复触发
     in = {};
     in.mouse_z = -1;
     send(in);
     step();
-    assert(near(vt13.config.bullet_freq, 15.0f)); // +1 → -1，未经 0 不触发
+    assert(near(vt13.config.feed_rate, 15.0f)); // +1 → -1，未经 0 不触发
     in = {};
     in.mouse_z = 0;
     send(in);
     step();
-    assert(near(vt13.config.bullet_freq, 15.0f)); // 回 0 不改变
+    assert(near(vt13.config.feed_rate, 15.0f)); // 回 0 不改变
     in = {};
     in.mouse_z = -1;
     send(in);
     step();
-    assert(near(vt13.config.bullet_freq, 10.0f)); // 0 → -1 减一步
-    in = {};
-    in.mouse_z = 0;
-    send(in);
-    step();
-    in = {};
-    in.mouse_z = -1;
-    send(in);
-    step();
-    assert(near(vt13.config.bullet_freq, 5.0f));
+    assert(near(vt13.config.feed_rate, 10.0f)); // 0 → -1 减一步
     in = {};
     in.mouse_z = 0;
     send(in);
@@ -271,15 +262,24 @@ int main() {
     in.mouse_z = -1;
     send(in);
     step();
-    assert(near(vt13.config.bullet_freq, 5.0f)); // 下限不再减
+    assert(near(vt13.config.feed_rate, 5.0f));
+    in = {};
+    in.mouse_z = 0;
+    send(in);
+    step();
+    in = {};
+    in.mouse_z = -1;
+    send(in);
+    step();
+    assert(near(vt13.config.feed_rate, 5.0f)); // 下限不再减
 
-    // 调节后的弹频直接作为 S 挡发弹频率
+    // 调节后的供料频率直接作为 S 挡发供料频率率
     in = {};
     in.mode = 2;
     in.left = true;
     send(in);
     step();
-    assert(near(vt13.bullet_freq, 5.0f));
+    assert(near(vt13.feed_rate, 5.0f));
     in = {};
     in.mouse_z = 0;
     send(in);
@@ -288,40 +288,40 @@ int main() {
     in.mouse_z = 1;
     send(in);
     step();
-    assert(near(vt13.config.bullet_freq, 10.0f)); // 0 → +1
+    assert(near(vt13.config.feed_rate, 10.0f)); // 0 → +1
     in = {};
     in.mode = 2;
     in.left = true;
     send(in);
     step();
-    assert(near(vt13.bullet_freq, 10.0f));
+    assert(near(vt13.feed_rate, 10.0f));
 
-    // S 挡开摩擦轮，C 挡失能
+    // S 挡开对辊，C 挡失能
     in = {};
     in.mode = 2;
     send(in);
     step();
-    assert(vt13.is_enable && vt13.bullet_speed == 25.0f);
+    assert(vt13.is_enable && vt13.exit_speed == 25.0f);
     in.mode = 0;
     send(in);
     step();
-    assert(!vt13.is_enable && vt13.bullet_speed == 0);
+    assert(!vt13.is_enable && vt13.exit_speed == 0);
 
-    // 自瞄：photo 或鼠标右键
+    // 视觉：photo 或鼠标右键
     in = {};
     in.photo = true;
     send(in);
     step();
-    assert(vt13.is_aim);
+    assert(vt13.is_vision);
     in = {};
     in.right = true;
     send(in);
     step();
-    assert(vt13.is_aim);
+    assert(vt13.is_vision);
     in.right = false;
     send(in);
     step();
-    assert(!vt13.is_aim);
+    assert(!vt13.is_vision);
 
     // 断联：原始量、斜坡与操控量清零
     in = {};
@@ -334,7 +334,7 @@ int main() {
     step(500);
     assert(!vt13.is_connect && !vt13.is_enable && vt13.rc.mode == VT13::ERR);
     assert(vt13.vx == 0 && vt13.vy == 0 && vt13.wr == 0 && vt13.yaw_speed == 0 && vt13.pitch_speed == 0);
-    assert(vt13.bullet_speed == 0 && vt13.bullet_freq == 0 && !vt13.is_aim && !vt13.key.w);
+    assert(vt13.exit_speed == 0 && vt13.feed_rate == 0 && !vt13.is_vision && !vt13.key.w);
 
     // 重连后斜坡从 0 开始
     in.key = 1u << 0;
@@ -432,8 +432,8 @@ int main() {
         .dr = 40.0f,
         .yaw_speed_max = 6.0f,
         .pitch_speed_max = 3.0f,
-        .bullet_speed = 25.0f,
-        .bullet_freq = 10.0f,
+        .exit_speed = 25.0f,
+        .feed_rate = 10.0f,
     });
     const auto step_comp = [&](const int n = 1) {
         for (int i = 0; i < n; i++) {
@@ -442,7 +442,7 @@ int main() {
         }
     };
 
-    // 非比赛：断联挡位复位为 ERR，使能与摩擦轮随之关闭
+    // 非比赛：断联挡位复位为 ERR，使能与对辊随之关闭
     comp.set_in_game(false);
     in = {};
     in.mode = 2;
@@ -451,9 +451,9 @@ int main() {
     assert(comp.is_connect && comp.rc.mode == VT13::S && comp.is_enable);
     step_comp(50);
     step_comp(500);
-    assert(!comp.is_connect && comp.rc.mode == VT13::ERR && !comp.is_enable && comp.bullet_speed == 0);
+    assert(!comp.is_connect && comp.rc.mode == VT13::ERR && !comp.is_enable && comp.exit_speed == 0);
 
-    // 比赛：断联保持 S 挡，使能与弹速沿用；摇杆、键盘、鼠标、按键与操控量全部复位
+    // 比赛：断联保持 S 挡，使能与出口速度沿用；摇杆、键盘、鼠标、按键与操控量全部复位
     comp.set_in_game(true);
     in = {};
     in.mode = 2;
@@ -463,20 +463,20 @@ int main() {
     in.photo = true;
     send(in);
     step_comp(50);
-    assert(comp.is_connect && comp.vx > 0 && comp.is_aim && comp.bullet_freq > 0);
+    assert(comp.is_connect && comp.vx > 0 && comp.is_vision && comp.feed_rate > 0);
     step_comp(500);
-    assert(!comp.is_connect && comp.rc.mode == VT13::S && comp.is_enable && comp.bullet_speed == 25.0f);
+    assert(!comp.is_connect && comp.rc.mode == VT13::S && comp.is_enable && comp.exit_speed == 25.0f);
     assert(comp.vx == 0 && comp.vy == 0 && comp.wr == 0 && comp.yaw_speed == 0 && comp.pitch_speed == 0);
-    assert(comp.bullet_freq == 0 && !comp.is_aim && !comp.key.w && !comp.mouse.left && !comp.rc.photo);
+    assert(comp.feed_rate == 0 && !comp.is_vision && !comp.key.w && !comp.mouse.left && !comp.rc.photo);
 
     // 比赛：断联后收到新的有效帧才按实测更新挡位
     in = {};
     in.mode = 0;
     send(in);
     step_comp();
-    assert(comp.is_connect && comp.rc.mode == VT13::C && !comp.is_enable && comp.bullet_speed == 0);
+    assert(comp.is_connect && comp.rc.mode == VT13::C && !comp.is_enable && comp.exit_speed == 0);
 
-    std::puts("PASS: frame parse, key ramps, infinite ramps, gimbal speed, shooter, auto aim, disconnect, competition latch and 0x0311");
+    std::puts("PASS: frame parse, key ramps, infinite ramps, gimbal speed, feeder, auto vision, disconnect, competition latch and 0x0311");
 }
 """
 

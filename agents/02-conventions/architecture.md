@@ -18,8 +18,8 @@ lib/referee/               裁判系统常规链路：Referee（经 CAN 接收�
 lib/motor/                 电机基类、型号子类与各协议刻度
 lib/pid/                   PID 控制器
 lib/rc/                    遥控器：FSi6X 与 VT13（含图传链路 0x0311）
-lib/minipc/                MiniPC 自瞄与导航协议
-lib/robot/                 底盘、云台与发射机构：chassis_leg、chassis_matrix、chassis_steer、gimbal_*、shooter_*
+lib/minipc/                MiniPC 视觉与导航协议
+lib/robot/                 底盘、云台与供料机构：chassis_leg、chassis_matrix、chassis_steer、gimbal_*、feeder_*
 lib/third_party/           纯软件第三方库：Eigen
 third_party/               含硬件移植层、由板卡 BSP 编译的第三方库：CherryUSB v1.6.1、FlashDB 2.2.0
 boards/<板卡>/              CubeMX 工程与生成 CMake
@@ -66,7 +66,7 @@ Timer 提供 `elapsed`、`restart`、`delay`，时间为秒，不限幅；底层
 M3508 motor({.can = Can(1), .rx_id = 0x201});
 FSi6X fsi6x({.uart = Uart(3)});
 VT13 vt13({.uart = Uart(6)});
-Aim aim({.cdc = Cdc(1)});
+Vision vision({.cdc = Cdc(1)});
 Rgb rgb;
 Melody melody;
 Imu imu({.gyro_offset = Vector3f(0.003f, -0.004f, -0.002f), .gravity = 9.80f});
@@ -76,7 +76,7 @@ KvStore kv_store("sentry");
 
 电机各层共用平面的 Motor::Config 构造输入，实例中展开通信、量程、安装参数与原始反馈。型号常量补齐零量程，VESC 由 app 给出量程。max_current/max_torque 供机构换算，offset 供云台存储；温度、原始反馈、多圈计数等内部状态按最小权限保存。Motor 提供电流和力矩设置及反馈更新，闭环由机构持有。类布局见 conventions.md，电机协议见 motor.md。
 
-DJI 最终型号注册 CAN 回调，私有 can_callback 先校验报文并解析型号特有字段，再直接调用 Motor::can_callback 完成方向修正、多圈累计和在线计时。其他协议子类直接注册并解析 raw。update 每周期先判断反馈超时，再计算闭环；set_current、set_torque 在赋值时处理非有限值、限幅和单位换算。DJI 同组命令由 app 创建零初始化组帧，各电机通过 write_can_frame 按控制帧 ID 和反馈 ID 写入对应槽位，再由 app 统一发送。DM 电机按配置频率定时发送使能帧，该周期不发送 MIT 帧；VESC 不要求在线反馈，只支持开环速度发送。
+DJI 最终型号注册 CAN 回调，私有 can_callback 先校验报文并解析型号特有字段，再直接调用 Motor::can_callback 完成方向修正、多圈累计和在线计时。其他协议子类直接注册并解析 raw。update 每周期先判断反馈超时，再计算闭环；set_current、set_torque 在赋值时处理非有限值、限幅和单位换算。DJI 同组命令由 app 创建零初始化组帧，各电机通过 write_can_frame 按控制帧 ID 和反馈 ID 写入对应槽位，再由 app 统一件送。DM 电机按配置频率定时发送使能帧，该周期不发送 MIT 帧；VESC 不要求在线反馈，只支持开环速度发送。
 
 BSP `Imu` 负责 BMI088 读取、恒温加热、零偏校准和安装方向修正，输出机体系量，可单独使用；`Attitude` 是接收 `Imu&` 的抽象父类，输出 q、欧拉角和累计 yaw，算法由子类（如 `QuaternionEkf`）实现。云台不持有姿态：app 调用 `attitude.update()` 后经 `gimbal.update(attitude.yaw, attitude.pitch)` 传入。转换约定和调参见 [IMU](../01-board/imu.md)。
 

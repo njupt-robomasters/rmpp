@@ -56,8 +56,8 @@ float Timer::restart() {
     return dt;
 }
 
-static void receive_target(const bool is_detect, const bool is_fire) {
-    std::array<uint8_t, 17> frame{0xA1, is_detect, is_fire, 0, 0, 0xF0, 0x41, 0, 0, 0x70, 0x41, 0, 0, 0x60, 0x40};
+static void receive_target(const bool is_detect, const bool is_feed) {
+    std::array<uint8_t, 17> frame{0xA1, is_detect, is_feed, 0, 0, 0xF0, 0x41, 0, 0, 0x70, 0x41, 0, 0, 0x60, 0x40};
     const auto crc = crc16_modbus(frame.data(), frame.size() - 2);
     frame[15] = static_cast<uint8_t>(crc);
     frame[16] = static_cast<uint8_t>(crc >> 8u);
@@ -70,7 +70,7 @@ static void tick() {
 }
 
 int main() {
-    for (Motor* motor : std::initializer_list<Motor*>{&yaw, &pitch, &shoot}) {
+    for (Motor* motor : std::initializer_list<Motor*>{&yaw, &pitch, &feed}) {
         motor->is_connect = true;
         motor->config.timeout = 1.0f;
     }
@@ -81,25 +81,25 @@ int main() {
     vt13.rc.yaw = 0.5f;
     vt13.rc.pitch = 0.25f;
     tick();
-    for (const bool is_aim : {false, true}) {
-        vt13.rc.photo = is_aim;
+    for (const bool is_vision : {false, true}) {
+        vt13.rc.photo = is_vision;
         for (const bool is_detect : {false, true}) {
-            for (const bool is_fire : {false, true}) {
-                receive_target(is_detect, is_fire);
+            for (const bool is_feed : {false, true}) {
+                receive_target(is_detect, is_feed);
                 vt13.mouse.left = true;
                 const Angle last_yaw = gimbal.yaw.angle_ref;
                 const Angle last_pitch = gimbal.pitch.angle_ref;
                 tick();
-                if (is_aim && is_detect) {
+                if (is_vision && is_detect) {
                     assert(gimbal.yaw.angle_ref == 30 * deg && gimbal.pitch.angle_ref == 15 * deg);
                     assert(leg_protocol.wr == 0);
                 } else {
                     assert(gimbal.yaw.angle_ref > last_yaw && gimbal.pitch.angle_ref < last_pitch);
                     assert(leg_protocol.wr == vt13.yaw_speed);
                 }
-                const bool has_feed = !is_aim || (is_detect && is_fire);
-                assert(has_feed ? shoot.current_ref > 0 : shoot.current_ref == 0);
-                assert(shooter.bullet_speed.ref == vt13.config.bullet_speed);
+                const bool has_feed = !is_vision || (is_detect && is_feed);
+                assert(has_feed ? feed.current_ref > 0 : feed.current_ref == 0);
+                assert(feeder.exit_speed.ref == vt13.config.exit_speed);
             }
         }
     }
@@ -113,7 +113,7 @@ int main() {
     vt13.mouse.left = false;
     vt13.rc.wheel = 0.25f;
     tick();
-    assert(shoot.current_ref == 0 && leg_protocol.wr == vt13.wr);
+    assert(feed.current_ref == 0 && leg_protocol.wr == vt13.wr);
 
     vt13.rc.wheel = 0;
     vt13.mouse.left = true;
@@ -121,14 +121,14 @@ int main() {
     const Angle last_yaw = gimbal.yaw.angle_ref;
     tick();
     assert(gimbal.yaw.angle_ref > last_yaw && leg_protocol.wr == vt13.yaw_speed);
-    assert(shoot.current_ref == 0);
+    assert(feed.current_ref == 0);
 
     receive_target(true, true);
     tick();
-    assert(gimbal.yaw.angle_ref == 30 * deg && shoot.current_ref > 0);
+    assert(gimbal.yaw.angle_ref == 30 * deg && feed.current_ref > 0);
 
     referee.power_heat_data.shooter_17mm_barrel_heat = 50;
     tick();
-    assert(shoot.current_ref == 0);
+    assert(feed.current_ref == 0);
     std::puts("leg_up MiniPC control tests passed");
 }

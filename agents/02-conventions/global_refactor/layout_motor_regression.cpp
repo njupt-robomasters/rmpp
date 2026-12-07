@@ -8,7 +8,7 @@
 #include "motor/rmdl7025.hpp"
 #include "motor/vesc.hpp"
 #include "motor/x630.hpp"
-#include "robot/shooter_17mm.hpp"
+#include "robot/feeder_17mm.hpp"
 #include <cmath>
 #include <cstdio>
 #include <limits>
@@ -146,16 +146,16 @@ int main() {
 
     // 配置展开后，电流/力矩输出类型须保持各自路径。
     const Pid::Config pid = {.kp = 2, .max_out = 20};
-    for (const auto type : {Shooter17mm::CURRENT_OUTPUT, Shooter17mm::TORQUE_OUTPUT}) {
-        Shooter17mm shooter({vesc, vesc, m3508}, {.shoot_pid_config = &pid, .shoot_output = type});
-        shooter.set_enable(true);
-        shooter.set_bullet_speed(20);
-        shooter.set_bullet_freq(3);
+    for (const auto type : {Feeder17mm::CURRENT_OUTPUT, Feeder17mm::TORQUE_OUTPUT}) {
+        Feeder17mm feeder({vesc, vesc, m3508}, {.feed_pid_config = &pid, .feed_output = type});
+        feeder.set_enable(true);
+        feeder.set_exit_speed(20);
+        feeder.set_feed_rate(3);
         for (int i = 0; i < 5; i++) {
             sim_time += 0.001;
             for (const auto& callback : callbacks)
                 callback({.id = 0x201, .size = 8, .data = {0x08, 0x00, 0xff, 0x9c}});
-            shooter.update();
+            feeder.update();
             print_motor(m3508);
         }
     }

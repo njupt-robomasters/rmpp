@@ -1,4 +1,4 @@
-"""验证原生电机输出和拨弹状态机；仅编译对象及主机测试，不链接固件。"""
+"""验证原生电机输出和拨盘状态机；仅编译对象及主机测试，不链接固件。"""
 
 import argparse
 import json
@@ -8,7 +8,7 @@ import subprocess
 
 ROOT = Path(__file__).resolve().parents[3]
 TASK = Path(__file__).resolve().parent
-OUT = ROOT / "agents/tmp/shooter"
+OUT = ROOT / "agents/tmp/feeder"
 
 
 def main():
@@ -18,7 +18,7 @@ def main():
     args = parser.parse_args()
     OUT.mkdir(parents=True, exist_ok=True)
     units = ["motor/motor.cpp", "motor/vesc.cpp", "motor/x630.cpp",
-             "robot/shooter_17mm.cpp", "pid/pid.cpp"]
+             "robot/feeder_17mm.cpp", "pid/pid.cpp"]
     exe = OUT / "output_state_test.exe"
     subprocess.run([args.cxx, "-std=c++23", "-O2", "-Wall", "-Wextra",
                     "-I" + str(ROOT / "lib"), "-I" + str(ROOT / "lib/third_party/eigen-3.4.0"),
@@ -29,12 +29,12 @@ def main():
         return
     rows = json.loads((args.arm_build / "compile_commands.json").read_text())
     sources = ["lib/robot/gimbal_classic.cpp",
-               "lib/robot/gimbal_dual_yaw.cpp", "lib/robot/shooter_17mm.cpp",
-               "lib/robot/shooter_42mm.cpp"]
+               "lib/robot/gimbal_dual_yaw.cpp", "lib/robot/feeder_17mm.cpp",
+               "lib/robot/feeder_42mm.cpp"]
     sources += [p.relative_to(ROOT).as_posix() for p in (ROOT / "lib/motor").glob("*.cpp")]
-    sources += ["app/leg/leg_up/app.cpp", "app/leg/leg_up/gimbal.cpp", "app/leg/leg_up/shooter.cpp",
-                "app/jelly_sentry/gimbal.cpp", "app/jelly_sentry/shooter.cpp",
-                "app/steer_sentry/gimbal.cpp", "app/steer_sentry/shooter.cpp"]
+    sources += ["app/leg/leg_up/app.cpp", "app/leg/leg_up/gimbal.cpp", "app/leg/leg_up/feeder.cpp",
+                "app/jelly_sentry/gimbal.cpp", "app/jelly_sentry/feeder.cpp",
+                "app/steer_sentry/gimbal.cpp", "app/steer_sentry/feeder.cpp"]
     template = next(r for r in rows if r["file"].endswith("/app/leg/leg_up/gimbal.cpp"))
     for source in sources:
         row = next((r for r in rows if r["file"].endswith("/" + source)), template)

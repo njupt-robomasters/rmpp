@@ -1,4 +1,4 @@
-"""复用共享工具验证自瞄协议、导航回归及相关 ARM 对象；验证后移除 Zig 编译缓存。"""
+"""复用共享工具验证视觉协议、导航回归及相关 ARM 对象；验证后移除 Zig 编译缓存。"""
 
 import json
 import os
@@ -9,7 +9,7 @@ import subprocess
 
 ROOT = Path(__file__).resolve().parents[3]
 TASK = Path(__file__).resolve().parent
-OUT = ROOT / "agents/tmp/minipc_aim"
+OUT = ROOT / "agents/tmp/minipc_vision"
 
 
 def main():
@@ -20,7 +20,7 @@ def main():
                "-Wno-unknown-pragmas", "-Wno-unused-function", "-DEIGEN_DONT_VECTORIZE", "-DEIGEN_MAX_ALIGN_BYTES=0",
                "-I" + str(ROOT / "lib"), "-I" + str(ROOT / "lib/third_party/eigen-3.4.0")]
     for name, source, extra in [
-        ("aim_test", TASK / "aim_test.cpp", ["lib/minipc/aim.cpp", "lib/minipc/nav.cpp"]),
+        ("vision_test", TASK / "vision_test.cpp", ["lib/minipc/vision.cpp", "lib/minipc/nav.cpp"]),
         ("nav_test", TASK.parent / "nav/nav_test.cpp",
          ["lib/minipc/nav.cpp", "lib/robot/gimbal_fold.cpp", "lib/motor/motor.cpp", "lib/pid/pid.cpp"]),
     ]:
@@ -39,10 +39,10 @@ def main():
 
     rows = json.loads((ROOT / "build/jelly_sentry/compile_commands.json").read_text(encoding="utf-8"))
     units = [row for row in rows if "/app/jelly_sentry/" in row["file"].replace("\\", "/")
-             or row["file"].endswith(("/lib/minipc/aim.cpp", "/lib/minipc/nav.cpp"))]
+             or row["file"].endswith(("/lib/minipc/vision.cpp", "/lib/minipc/nav.cpp"))]
     # C 板构建目录已由用户清理，复用现有 ARM C++ 命令做接口编译，输出标明采用 mc02 编译环境
     template = next(row for row in rows if row["file"].endswith("/app/jelly_sentry/app.cpp"))
-    for name in ["app", "chassis", "gimbal", "misc", "shooter"]:
+    for name in ["app", "chassis", "gimbal", "misc", "feeder"]:
         units.append({**template, "file": (ROOT / f"app/sentry/{name}.cpp").as_posix()})
     summary = {}
     for row in units:

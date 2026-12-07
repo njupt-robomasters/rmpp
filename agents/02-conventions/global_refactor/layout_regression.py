@@ -32,7 +32,7 @@ def main():
         "motor": (TASK / "layout_motor_regression.cpp", [
             "motor/motor.cpp", "motor/m3508.cpp", "motor/m2006.cpp", "motor/gm6020.cpp",
             "motor/x630.cpp", "motor/rm6623.cpp", "motor/rmdl7025.cpp", "motor/vesc.cpp",
-            "robot/shooter_17mm.cpp", "pid/pid.cpp",
+            "robot/feeder_17mm.cpp", "pid/pid.cpp",
         ]),
         "cap": (ROOT / "agents/07-power/super_cap/sim.cpp", ["power/super_cap.cpp"]),
         "power": (ROOT / "agents/07-power/super_cap/power_sim.cpp", ["power/super_cap.cpp"]),

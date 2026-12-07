@@ -1,9 +1,9 @@
 #include "referee.hpp"
 #include "app.hpp"
 #include "chassis.hpp"
+#include "feeder.hpp"
 #include "gimbal.hpp"
 #include "minipc.hpp"
-#include "shooter.hpp"
 
 // 受击方向，收到新的 0x0206 时按装甲 ID 换算到世界系并锁存
 static uint32_t last_hurt_sequence = 0;
@@ -37,7 +37,7 @@ static RobotUi::Color down_motor_color(const LegDownFrame::MotorState state) {
     return RobotUi::WHITE;
 }
 
-// 自瞄状态：未使能白色，在线绿色，断联粉色
+// 视觉状态：未使能白色，在线绿色，断联粉色
 static RobotUi::Color connect_color(const bool is_enable, const bool is_connect) {
     if (!is_enable)
         return RobotUi::WHITE;
@@ -89,11 +89,11 @@ void referee_loop() {
     ui.is_hurt = has_hurt && hurt_timer.elapsed() < HURT_TIMEOUT;
     ui.hurt_dir = hurt_dir - gimbal.yaw.angle_measure;
 
-    // 仪表读数：超电能量占比、下板实测航向角速度、VT13 设定弹频和拨弹实测电流
+    // 仪表读数：超电能量占比、下板实测航向角速度、VT13 设定供料频率和拨盘实测电流
     ui.super_cap = super_cap.energy_ratio();
     ui.chassis_wr = leg_protocol.received.wr;
-    ui.bullet_freq = vt13.config.bullet_freq;
-    ui.shoot_output = shoot.current;
+    ui.feed_rate = vt13.config.feed_rate;
+    ui.feed_output = feed.current;
 
     // 下板：yaw1 显示通信、使能与倒地，w1~w4 为关节，s1~s4 为轮；断联时电机全部离线
     ui.yaw1 = down_color();
@@ -112,11 +112,11 @@ void referee_loop() {
     ui.yaw2 = motor_color(yaw.status(MOTOR_OVERHEAT));
     ui.pitch1 = motor_color(pitch.status(MOTOR_OVERHEAT));
 
-    // 发射机构：单级摩擦轮的同侧两个图元共用状态
-    ui.rub_left_stage1 = ui.rub_left_stage2 = motor_color(rub1.status(MOTOR_OVERHEAT, shooter.bullet_speed.ref != 0));
-    ui.rub_right_stage1 = ui.rub_right_stage2 = motor_color(rub2.status(MOTOR_OVERHEAT, shooter.bullet_speed.ref != 0));
-    ui.shoot = motor_color(shoot.status(MOTOR_OVERHEAT));
-    ui.aim = connect_color(vt13.is_enable, aim.is_connect); // 自瞄
+    // 供料机构：单级对辊的同侧两个图元共用状态
+    ui.roll_left_stage1 = ui.roll_left_stage2 = motor_color(roll1.status(MOTOR_OVERHEAT, feeder.exit_speed.ref != 0));
+    ui.roll_right_stage1 = ui.roll_right_stage2 = motor_color(roll2.status(MOTOR_OVERHEAT, feeder.exit_speed.ref != 0));
+    ui.feed = motor_color(feed.status(MOTOR_OVERHEAT));
+    ui.vision = connect_color(vt13.is_enable, vision.is_connect); // 视觉
 
     // 超电状态：未使能 DCDC 或未叠加补偿为白色，叠加补偿时按电容电压区分
     if (!super_cap.is_connect)

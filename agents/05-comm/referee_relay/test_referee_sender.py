@@ -179,16 +179,16 @@ int main() {
     // RobotUi：init() 排入 11 个初始布局，update 每周期排入的仪表只保留最新 2 份，按 30 Hz 全部发出
     RefereeSender ui_sender({.can = Can(2)});
     RobotUi ui({});
-    ui.rub_left_stage2 = ui.CYAN;
+    ui.roll_left_stage2 = ui.CYAN;
     ui.init(ui_sender);
     ui.yaw_angle = 30 * deg;
     ui.pitch_angle = -10 * deg;
     ui.chassis_wr = 60 * rpm;
-    ui.rub_left_stage1 = ui.ORANGE;
-    ui.rub_right_stage1 = ui.PINK;
-    ui.rub_right_stage2 = ui.GREEN;
+    ui.roll_left_stage1 = ui.ORANGE;
+    ui.roll_right_stage1 = ui.PINK;
+    ui.roll_right_stage2 = ui.GREEN;
     for (int i = 0; i < 1000; i++) {
-        ui.bullet_freq = static_cast<float>(i % 20);
+        ui.feed_rate = static_cast<float>(i % 20);
         ui.update(ui_sender);
     }
     ui_sender.set_robot_id(3);
@@ -216,7 +216,7 @@ int main() {
         }
     }
 
-    // 末两帧为最新仪表：数值 yaw 30 度、pitch -10 度、转速 60 rpm、弹频 19；浮点换算后截断允许差 1
+    // 末两帧为最新仪表：数值 yaw 30 度、pitch -10 度、转速 60 rpm、供料频率 19；浮点换算后截断允许差 1
     Figure numbers[7];
     std::memcpy(numbers, frames[12].payload.data() + 6, sizeof(numbers));
     assert(numbers[0].name[0] == 0x70 && numbers[0].operation == RefereeSender::MODIFY);

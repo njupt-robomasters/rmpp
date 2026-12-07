@@ -4,24 +4,24 @@
 
 ## 通道与接口
 
-- mc02 `app/jelly_sentry` 使用 `Aim({.cdc = Cdc(1)})` 自瞄和 `Nav({.cdc = Cdc(2)})` 导航
-- C 板 `app/leg/leg_up` 的 `minipc.cpp` 在 CDC1 复用 `Aim`，仅收发自瞄协议
-- C 板 `app/steer_sentry` 的 Aim 与 Nav 共用 CDC1，自瞄与导航上行错拍各200 Hz；jelly_sentry 双 CDC 上行错拍各250 Hz
+- mc02 `app/jelly_sentry` 使用 `Vision({.cdc = Cdc(1)})` 视觉和 `Nav({.cdc = Cdc(2)})` 导航
+- C 板 `app/leg/leg_up` 的 `minipc.cpp` 在 CDC1 复用 `Vision`，仅收发视觉协议
+- C 板 `app/steer_sentry` 的 Vision 与 Nav 共用 CDC1，视觉与导航上行错拍各200 Hz；jelly_sentry 双 CDC 上行错拍各250 Hz
 - Nav 构造注册 USB 接收回调；对象在回调使用期间持续存活，现有应用均为全局实例
 - 导航断联检查在 `chassis_loop()` 前完成；jelly_sentry 由 `minipc_loop()` 调用 `nav.update()`。公开只读输出为 `is_connect`、`is_through_hole`、`vx`、`vy`、`yaw`、`x`、`y`
 - 两台哨兵均由下位机在中心点与家之间选择目标点写入 `A4`，上位机规划路径：`steer_sentry` 血量 ≤120 回家、≥400 去中心；`jelly_sentry` 在 `sentry.cpp` 用 `is_go_home` 维护战术状态，正赛或测试模式下默认发中心 `(6.0, -3.8)` m，不依赖裁判 RFID，收到有效血量后 `<100` 发回家点 `(0.15, -0.15)` m 直至回满 `maximum_HP` 再出击
 
-## 自瞄收发
+## 视觉收发
 
-- 下行 17 字节：`A1`、识别标志、开火标志、yaw、pitch、距离、CRC16。两个标志各占 1 字节，非 0 为真
+- 下行 17 字节：`A1`、识别标志、放行标志、yaw、pitch、距离、CRC16。两个标志各占 1 字节，非 0 为真
 - 上行 24 字节：`A2`、红方标志、裁判实测初速、四元数 x y z w、CRC16。红方为 1，蓝方为 0
 - 浮点均为小端 IEEE 754 float32，角度用度，距离用 m，初速用 m/s。线上 yaw 俯视逆时针为正、pitch 向下为正，与内部 ZYX 右手系同号，收发都按载荷直接映射。四元数为最终 IMU 头姿态、机体到世界，取自 `attitude.q`
 - 两向 CRC16 均用 MODBUS，覆盖帧头至 CRC 前的字节，低字节先传
 - 帧结构用 `packed` 固定字段偏移，浮点和 CRC 成员按值访问。主机协议测试用固定字节帧检查布局和浮点表示
-- 接收按“协议接收”统一写法（`agents/02-conventions/conventions.md`）解析：1 字节帧头不符或 CRC 不符各丢 1 字节重新对齐。CRC 通过后保存 `raw_rx`，直接更新 `is_connect`、`is_detect`、`yaw`、`pitch`、`is_fire`、`distance`；字段按载荷原样映射，识别标志为 0 时仍发布开火标志，上位机应在无目标时清零。两个哨兵应用使用短 `IrqLock` 获取同一帧供当轮控制使用
-- `aim.update()` 只做断联检测，默认 100 ms 无有效帧后目标清零，`raw_rx` 保留
+- 接收按“协议接收”统一写法（`agents/02-conventions/conventions.md`）解析：1 字节帧头不符或 CRC 不符各丢 1 字节重新对齐。CRC 通过后保存 `raw_rx`，直接更新 `is_connect`、`is_detect`、`yaw`、`pitch`、`is_feed`、`distance`；字段按载荷原样映射，识别标志为 0 时仍发布放行标志，上位机应在无目标时清零。两个哨兵应用使用短 `IrqLock` 获取同一帧供当轮控制使用
+- `vision.update()` 只做断联检测，默认 100 ms 无有效帧后目标清零，`raw_rx` 保留
 - 发送帧 raw_tx 为私有成员，set_attitude/set_referee 设置载荷，send 补 CRC 并交给 CDC。jelly_sentry 名义250 Hz，steer_sentry 和 leg_up 名义200 Hz
-- `leg_up` 的 `minipc_loop()` 读取最近一次姿态、裁判机器人 ID 和实测弹速以填充上行，并检查断联；`app.cpp` 每 5 拍调用 `aim.send()`。底盘、云台和发射模块各自直接读取 `aim`；接收中断若发生在多字段读取之间，可能读到相邻帧的字段。VT13 `is_aim` 且 `is_detect` 时云台使用视觉世界角，否则用摇杆与鼠标速度。自瞄模式下有目标且 `is_fire` 为 1 才放行人工弹频；松开人工发射输入即停拨弹
+- `leg_up` 的 `minipc_loop()` 读取最近一次姿态、裁判机器人 ID 和实测出口速度以填充上行，并检查断联；`app.cpp` 每 5 拍调用 `vision.send()`。底盘、云台和供料模块各自直接读取 `vision`；接收中断若发生在多字段读取之间，可能读到相邻帧的字段。VT13 `is_vision` 且 `is_detect` 时云台使用视觉世界角，否则用摇杆与鼠标速度。视觉模式下有目标且 `is_feed` 为 1 才放行人工供料频率；松开人工供料输入即停拨盘
 
 ## 导航收发
 
@@ -42,7 +42,7 @@
 
 下行 `nav.yaw` 原样保存期望转角。`0` 表示保持大 yaw 当前朝向，`+π/2` 表示从当前朝向逆时针转 90°。目前两个哨兵应用均未使用该字段驱动大 yaw。
 
-Aim 与 Nav 共用 `lib/minipc/crc16_modbus.hpp`。CRC 初值 0xFFFF，反射多项式 0xA001，无结果异或；两向均覆盖从帧头到 CRC 前的全部字节。独立于裁判系统的 CRC16。参考帧（过洞=0、vx=1、其余 0）：
+Vision 与 Nav 共用 `lib/minipc/crc16_modbus.hpp`。CRC 初值 0xFFFF，反射多项式 0xA001，无结果异或；两向均覆盖从帧头到 CRC 前的全部字节。独立于裁判系统的 CRC16。参考帧（过洞=0、vx=1、其余 0）：
 
 ```text
 A3 00 00 00 80 3F 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 8A 78
@@ -70,7 +70,7 @@ Nav 按“协议接收”统一写法解析：`rx_fifo` 容量为一帧，1 字�
 | 1 | FOLLOW_MODE | 导航 wr 输入为 0，由跟随 PID 根据总云台相对底盘角对准 IMU 头，平移照常 |
 | 0 | DETACH_MODE | jelly_sentry 固定 90 rpm；steer_sentry 合速度0→5 m/s对应120→60 rpm，仅插值输入限幅 |
 
-jelly_sentry 导航断联后按清零的导航量继续叠加遥控，固定 90 rpm，云台继续扫描或自瞄。steer_sentry 导航断联后按清零的导航量继续叠加遥控。
+jelly_sentry 导航断联后按清零的导航量继续叠加遥控，固定 90 rpm，云台继续扫描或视觉。steer_sentry 导航断联后按清零的导航量继续叠加遥控。
 
 ## pitch1 固定失能
 

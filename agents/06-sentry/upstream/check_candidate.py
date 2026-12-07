@@ -20,10 +20,10 @@ with tarfile.open(fileobj=io.BytesIO(archive)) as files:
     files.extractall(candidate, filter="data")
 
 commands = json.loads((ROOT / "build/jelly_sentry/compile_commands.json").read_text())
-sources = ["lib/motor/el05.cpp", "lib/robot/shooter_17mm.cpp",
+sources = ["lib/motor/el05.cpp", "lib/robot/feeder_17mm.cpp",
            "app/jelly_sentry/gimbal_fold.cpp", "app/jelly_sentry/gimbal.cpp",
            "app/jelly_sentry/app.cpp", "app/jelly_sentry/chassis.cpp",
-           "app/jelly_sentry/shooter.cpp"]
+           "app/jelly_sentry/feeder.cpp"]
 results = []
 for source in sources:
     row = next(x for x in commands if x["file"].replace("\\", "/").endswith("/" + source))

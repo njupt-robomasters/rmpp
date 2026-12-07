@@ -25,7 +25,7 @@
 
 - 功率分配：`wheel_power` 与超电 `power_chassis` 对照；超目标时俯仰和腿角；低腿长缓加速先试；上板断联时协议清零、底盘失能，见 `04-leg/power_alloc/README.md`
 - 航向与速度：核对左右侧身时云台世界航向、A→D 和 D→A 倒行、W/S 回正、转身中速度投影、小陀螺切换与限功率时平衡，见 `04-leg/README.md`
-- 自瞄链路：CDC1 枚举、坐标系方向、人工接管与超时恢复、弹频放行，见 `05-comm/minipc_protocol/README.md`
+- 视觉链路：CDC1 枚举、坐标系方向、人工接管与超时恢复、供料频率放行，见 `05-comm/minipc_protocol/README.md`
 - 裁判与 UI：`referee_relay` 丢字节计数、0x0301、UI 显示、超电模式，见 `05-comm/referee_relay/README.md` 与 `06-sentry/app_unify/README.md`
 - 首版 LQR 参数对照：只换 K 后的抖动和定位，见 `04-leg/lqr/README.md`
 - 力矩分配：额定力矩上限、姿态组优先与运动组退让，见 `04-leg/torque_alloc/README.md`
@@ -33,20 +33,20 @@
 ### 哨兵 jelly_sentry / steer_sentry
 
 - 双 CDC 枚举与隔离、雷达与大 yaw 安装偏角、负小 yaw 坐标方向、随头方向、pitch1 失能状态，见 `05-comm/minipc_protocol/README.md`
-- jelly_sentry 本轮合并后上车核对90～60 rpm小陀螺、普通断联原地旋转、过洞断联底盘与云台保持、导航重连、100 Hz摩擦轮与18 m/s/10 Hz热量降频，见 `06-sentry/upstream/README.md`
-- steer_sentry 老哨兵操控还原：导航目标点 `(2.2, 4.7)` 与 `(0, 0)` 是否与新版上位机自定位同系；自主时摇杆与拨轮叠加后的方向和限幅；导航断联后摇杆驾驶；人工自瞄接管与释放，见 `06-sentry/steer_port/README.md`
+- jelly_sentry 本轮合并后上车核对90～60 rpm小陀螺、普通断联原地旋转、过洞断联底盘与云台保持、导航重连、100 Hz对辊与18 m/s/10 Hz热量降频，见 `06-sentry/upstream/README.md`
+- steer_sentry 老哨兵操控还原：导航目标点 `(2.2, 4.7)` 与 `(0, 0)` 是否与新版上位机自定位同系；自主时摇杆与拨轮叠加后的方向和限幅；导航断联后摇杆驾驶；人工视觉接管与释放，见 `06-sentry/steer_port/README.md`
 - 超电：0x051 电压电流符号与量程；CHARGE 稳态 `power_cap` 不为负；BOOST 在 10/12 V 的补偿衰减；断联重连；UI 按电容电压平方显示储能（满电默认 23.85 V），见 `07-power/super_cap/README.md`
 - UI 椭圆/圆弧半轴按协议修正后的显示；无选手端时 UI 请求被丢弃，见 `05-comm/referee_relay/README.md`
-- yaw1/yaw2 世界系反馈与 ±50° 自瞄窗口：当前四组 PID 参数已于 2026-11-28 从 Ember 保存，待用户审计；核对 `(q * gyro).z()` 符号、大轴扣除小轴编码器速度方向、双 yaw 掉线清输出与过洞断联窗口冻结。pitch2 已恢复电机编码器速度内环与原 PID，待核对 −0.14～0.314 rad 目标限位和输出，见 `06-sentry/gimbal_imu/README.md` 与 `06-sentry/yaw_pid/README.md`
-- 上游 IMU 标定值和 45 ℃ 恒温、所有阶段 C 挡优先失能、正常发射采用上游且赛前/回家仍禁拨弹，见 `06-sentry/upstream/README.md`
+- yaw1/yaw2 世界系反馈与 ±50° 视觉窗口：当前四组 PID 参数已于 2026-11-28 从 Ember 保存，待用户审计；核对 `(q * gyro).z()` 符号、大轴扣除小轴编码器速度方向、双 yaw 掉线清输出与过洞断联窗口冻结。pitch2 已恢复电机编码器速度内环与原 PID，待核对 −0.14～0.314 rad 目标限位和输出，见 `06-sentry/gimbal_imu/README.md` 与 `06-sentry/yaw_pid/README.md`
+- 上游 IMU 标定值和 45 ℃ 恒温、所有阶段 C 挡优先失能、正常供料采用上游且赛前/回家仍禁拨盘，见 `06-sentry/upstream/README.md`
 
 ### 其他应用
 
 - 四舵轮底盘上车，见 `03-control/quad_steer/README.md`
 - dummy 靶车映射与 follow PID，见 `03-control/dummy/README.md`
-- 拨弹状态机、GimbalClassic 限位与加速度规划，见 `03-control/shooter/README.md`
-- 热量调节：`Shooter17mm` 的 `heat_delay`、`heat_gain`、`heat_reserve` 按上车实测整定；核对热量贴边不触发过热、剩余热量不跌破 0，见 `03-control/shooter/README.md`
-- VT13 键盘斜坡、云台与发射映射，见 `03-control/vt13/README.md`
+- 拨盘状态机、GimbalClassic 限位与加速度规划，见 `03-control/feeder/README.md`
+- 热量调节：`Feeder17mm` 的 `heat_delay`、`heat_gain`、`heat_reserve` 按上车实测整定；核对热量贴边不触发过热、剩余热量不跌破 0，见 `03-control/feeder/README.md`
+- VT13 键盘斜坡、云台与供料映射，见 `03-control/vt13/README.md`
 - 轮腿上下板 UI 槽位与 6 个电机状态，见 `04-leg/link_ui/README.md`
 
 ## 未解决硬件问题

@@ -28,11 +28,11 @@ void RobotUi::init(RefereeSender& sender) {
     };
     sender.draw(limits, 6, RefereeSender::ADD);
 
-    // 图层 0 提示条标签：左上 CAP、左下 RPM、右下 BULLET、右上 SHOOT
+    // 图层 0 提示条标签：左上 CAP、左下 RPM、右下 PIECES、右上 FEED
     sender.draw_text(RefereeSender::character(0x000120, 0, WHITE, 2, 660, 860, 20), "CAP", 3, RefereeSender::ADD);
     sender.draw_text(RefereeSender::character(0x000130, 0, WHITE, 2, 660, 240, 20), "RPM", 3, RefereeSender::ADD);
-    sender.draw_text(RefereeSender::character(0x000140, 0, WHITE, 2, 1200, 240, 20), "BULLET", 6, RefereeSender::ADD);
-    sender.draw_text(RefereeSender::character(0x000150, 0, WHITE, 2, 1200, 860, 20), "SHOOT", 5, RefereeSender::ADD);
+    sender.draw_text(RefereeSender::character(0x000140, 0, WHITE, 2, 1200, 240, 20), "PIECES", 6, RefereeSender::ADD);
+    sender.draw_text(RefereeSender::character(0x000150, 0, WHITE, 2, 1200, 860, 20), "FEED", 4, RefereeSender::ADD);
 
     // 图层 1 仪表弧与准星圆，update() 修改
     const Figure arcs[] = {
@@ -80,17 +80,17 @@ void RobotUi::draw_car(RefereeSender& sender, const RefereeSender::Operation ope
         RefereeSender::rectangle(0x003102, 3, operation == RefereeSender::ADD ? WHITE : yaw1, 2, 56, 573, 331, 623),
         RefereeSender::rectangle(0x003103, 3, operation == RefereeSender::ADD ? WHITE : yaw2, 2, 116, 639, 241, 689),
         RefereeSender::rectangle(0x003104, 3, operation == RefereeSender::ADD ? WHITE : pitch1, 2, 243, 648, 323, 678),
-        RefereeSender::rectangle(0x003105, 3, operation == RefereeSender::ADD ? WHITE : rub_left_stage1, 2, 257, 664, 269, 676),
-        RefereeSender::rectangle(0x003106, 3, operation == RefereeSender::ADD ? WHITE : rub_right_stage1, 2, 257, 650, 269, 662),
+        RefereeSender::rectangle(0x003105, 3, operation == RefereeSender::ADD ? WHITE : roll_left_stage1, 2, 257, 664, 269, 676),
+        RefereeSender::rectangle(0x003106, 3, operation == RefereeSender::ADD ? WHITE : roll_right_stage1, 2, 257, 650, 269, 662),
         RefereeSender::rectangle(0x003107, 3, operation == RefereeSender::ADD ? WHITE : pitch2, 2, 243, 680, 283, 690),
     };
     sender.draw(modules, 7, operation);
 
     const Figure modules_tail[] = {
-        RefereeSender::rectangle(0x003200, 3, operation == RefereeSender::ADD ? WHITE : rub_left_stage2, 2, 271, 664, 283, 676),
-        RefereeSender::rectangle(0x003201, 3, operation == RefereeSender::ADD ? WHITE : rub_right_stage2, 2, 271, 650, 283, 662),
-        RefereeSender::rectangle(0x003202, 3, operation == RefereeSender::ADD ? WHITE : shoot, 2, 156, 625, 231, 637),
-        RefereeSender::rectangle(0x003203, 3, operation == RefereeSender::ADD ? WHITE : aim, 2, 298, 680, 323, 692),
+        RefereeSender::rectangle(0x003200, 3, operation == RefereeSender::ADD ? WHITE : roll_left_stage2, 2, 271, 664, 283, 676),
+        RefereeSender::rectangle(0x003201, 3, operation == RefereeSender::ADD ? WHITE : roll_right_stage2, 2, 271, 650, 283, 662),
+        RefereeSender::rectangle(0x003202, 3, operation == RefereeSender::ADD ? WHITE : feed, 2, 156, 625, 231, 637),
+        RefereeSender::rectangle(0x003203, 3, operation == RefereeSender::ADD ? WHITE : vision, 2, 298, 680, 323, 692),
     };
     sender.draw(modules_tail, 4, operation);
 }
@@ -100,27 +100,27 @@ void RobotUi::update(RefereeSender& sender) {
     const auto span = [](const float ratio) { return static_cast<uint16_t>(1 + std::clamp(ratio, 0.0f, 1.0f) * 38); };
     const auto cap_span = span(super_cap / config.super_cap_max);
     const auto wr_span = span(std::fabs(chassis_wr) / config.chassis_wr_max);
-    const auto bullet_span = span(bullet_freq / config.bullet_freq_max);
-    const auto shoot_span = span(std::fabs(shoot_output) / config.shoot_output_max);
+    const auto rate_span = span(feed_rate / config.feed_rate_max);
+    const auto out_span = span(std::fabs(feed_output) / config.feed_output_max);
 
-    // 图层 1：云台朝向 ±20 度弧、受击方向弧、四角提示条、识别时准星圆（自瞄在线色）
+    // 图层 1：云台朝向 ±20 度弧、受击方向弧、四角提示条、识别时准星圆（视觉在线色）
     const Figure arcs[] = {
         RefereeSender::arc(0x000160, 1, GREEN, 10, 960, 540, yaw_ecd - 20 * deg, yaw_ecd + 20 * deg, 85, 85),
         RefereeSender::arc(0x000161, 1, PINK, is_hurt ? 10 : 0, 960, 540, -hurt_dir - 20 * deg, -hurt_dir + 20 * deg, 85, 85),
         RefereeSender::arc(0x000162, 1, GREEN, 14, 960, 540, 275 * deg, (275 + cap_span) * deg, 387, 387),
         RefereeSender::arc(0x000163, 1, GREEN, 14, 960, 540, (265 - wr_span) * deg, 265 * deg, 387, 387),
-        RefereeSender::arc(0x000164, 1, GREEN, 14, 960, 540, 95 * deg, (95 + bullet_span) * deg, 387, 387),
-        RefereeSender::arc(0x000165, 1, GREEN, 14, 960, 540, (85 - shoot_span) * deg, 85 * deg, 387, 387),
-        RefereeSender::circle(0x000166, 1, aim, is_aim_detect ? 21 : 0, 960, 540, 21),
+        RefereeSender::arc(0x000164, 1, GREEN, 14, 960, 540, 95 * deg, (95 + rate_span) * deg, 387, 387),
+        RefereeSender::arc(0x000165, 1, GREEN, 14, 960, 540, (85 - out_span) * deg, 85 * deg, 387, 387),
+        RefereeSender::circle(0x000166, 1, vision, is_vision_detect ? 21 : 0, 960, 540, 21),
     };
     sender.draw(arcs, 7, RefereeSender::MODIFY);
 
-    // 图层 2：电容电压 V、转速 rpm、弹频 Hz、拨弹电流 A、yaw 度、pitch 度
+    // 图层 2：电容电压 V、转速 rpm、供料频率 Hz、拨盘电流 A、yaw 度、pitch 度
     const Figure numbers[] = {
         RefereeSender::integer(0x000170, 2, WHITE, 2, 615, 565, 15, static_cast<int32_t>(std::lround(super_cap * 100))),
         RefereeSender::integer(0x000171, 2, WHITE, 2, 615, 530, 15, static_cast<int32_t>(chassis_wr / rpm)),
-        RefereeSender::integer(0x000172, 2, WHITE, 2, 1250, 530, 15, static_cast<int32_t>(bullet_freq)),
-        RefereeSender::integer(0x000173, 2, WHITE, 2, 1250, 565, 15, static_cast<int32_t>(shoot_output)),
+        RefereeSender::integer(0x000172, 2, WHITE, 2, 1250, 530, 15, static_cast<int32_t>(feed_rate)),
+        RefereeSender::integer(0x000173, 2, WHITE, 2, 1250, 565, 15, static_cast<int32_t>(feed_output)),
         RefereeSender::integer(0x000174, 2, WHITE, 2, 970, 680, 15, static_cast<int32_t>(yaw_angle / deg)),
         RefereeSender::integer(0x000175, 2, WHITE, 2, 780, 565, 15, static_cast<int32_t>(pitch_angle / deg)),
     };

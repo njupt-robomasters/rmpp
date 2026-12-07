@@ -8,18 +8,18 @@ import subprocess
 ROOT = Path(__file__).resolve().parents[3]
 OUT = ROOT / "agents/tmp/protocol_style/arm"
 
-LIBS = ["lib/minipc/aim.cpp", "lib/minipc/nav.cpp", "lib/rc/vt13.cpp", "lib/rc/fsi6x.cpp",
+LIBS = ["lib/minipc/vision.cpp", "lib/minipc/nav.cpp", "lib/rc/vt13.cpp", "lib/rc/fsi6x.cpp",
         "lib/referee/crc.cpp", "lib/referee/referee.cpp", "lib/referee/referee_relay.cpp",
         "lib/referee/referee_sender.cpp", "lib/referee/robot_ui.cpp"]
 
 # 构建目录 → 待编译文件；参数取同目标（lib 或 app）中已有条目，C 板与 mc02 各编一遍 lib
 JOBS = {
-    "jelly_sentry": LIBS + [f"app/jelly_sentry/{name}.cpp" for name in ["app", "chassis", "gimbal", "referee", "shooter"]],
-    "steer_sentry": LIBS + [f"app/steer_sentry/{name}.cpp" for name in ["app", "chassis", "gimbal", "referee", "shooter"]]
+    "jelly_sentry": LIBS + [f"app/jelly_sentry/{name}.cpp" for name in ["app", "chassis", "gimbal", "referee", "feeder"]],
+    "steer_sentry": LIBS + [f"app/steer_sentry/{name}.cpp" for name in ["app", "chassis", "gimbal", "referee", "feeder"]]
                     + [f"app/dummy/{name}.cpp" for name in ["app", "chassis", "gimbal", "referee"]]
                     + ["app/examples/rc/app.cpp", "app/examples/referee/app.cpp"],
     "leg-leg_down": ["app/leg/leg_down/app.cpp", "app/leg/leg_down/chassis.cpp"],
-    "leg-leg_up": [f"app/leg/leg_up/{name}.cpp" for name in ["app", "chassis", "gimbal", "referee", "shooter"]],
+    "leg-leg_up": [f"app/leg/leg_up/{name}.cpp" for name in ["app", "chassis", "gimbal", "referee", "feeder"]],
 }
 
 

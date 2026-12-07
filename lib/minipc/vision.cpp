@@ -1,41 +1,41 @@
-#include "aim.hpp"
+#include "vision.hpp"
 #include "crc16_modbus.hpp"
 #include <cstddef>
 
-Aim::Aim(const Config& config)
+Vision::Vision(const Config& config)
     : config(config) {
     config.cdc.add_rx_callback([this](const uint8_t* data, const size_t size) { callback(data, size); });
 }
 
-void Aim::set_attitude(const Quaternionf& quaternion) {
+void Vision::set_attitude(const Quaternionf& quaternion) {
     raw_tx.qx = quaternion.x();
     raw_tx.qy = quaternion.y();
     raw_tx.qz = quaternion.z();
     raw_tx.qw = quaternion.w();
 }
 
-void Aim::set_referee(const bool is_red, const float bullet_speed) {
+void Vision::set_referee(const bool is_red, const float exit_speed) {
     raw_tx.is_red = is_red;
-    raw_tx.bullet_speed = bullet_speed;
+    raw_tx.bullet_speed = exit_speed;
 }
 
-void Aim::send() {
+void Vision::send() {
     auto* bytes = reinterpret_cast<uint8_t*>(&raw_tx);
     raw_tx.crc = crc16_modbus(bytes, offsetof(TxFrame, crc));
     config.cdc.send(bytes, sizeof(raw_tx));
 }
 
-void Aim::update() {
+void Vision::update() {
     // 断联检测：目标复位，原始帧保留
     if (callback_timer.elapsed() > config.timeout) {
         is_connect = false;
-        is_detect = is_fire = false;
+        is_detect = is_feed = false;
         yaw = pitch = 0;
         distance = 0;
     }
 }
 
-void Aim::callback(const uint8_t* data, const size_t size) {
+void Vision::callback(const uint8_t* data, const size_t size) {
     for (size_t index = 0; index < size; index++) {
         rx_fifo.push(data[index]);
         while (rx_fifo.size >= 1) {
@@ -62,7 +62,7 @@ void Aim::callback(const uint8_t* data, const size_t size) {
             is_detect = raw_rx.is_detect;
             yaw = raw_rx.yaw * deg;
             pitch = raw_rx.pitch * deg;
-            is_fire = raw_rx.is_fire;
+            is_feed = raw_rx.is_fire;
             distance = raw_rx.distance;
             is_connect = true;
             callback_timer.restart();

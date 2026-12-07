@@ -27,9 +27,9 @@ agents/
 ├── TODO.md            跨对话未决事项：待确认决策、待上车核对、硬件问题、后续任务
 ├── 01-board/          板卡、BSP、构建、IMU、电机
 ├── 02-conventions/    编码约定、协作流程、验证、架构与 app 组织
-├── 03-control/        底盘、靶车、云台与发射、VT13
+├── 03-control/        底盘、靶车、云台与供料、VT13
 ├── 04-leg/            轮腿底盘、LQR、上下板、力矩与功率分配
-├── 05-comm/           裁判转发、协议写法、MiniPC 导航与自瞄
+├── 05-comm/           裁判转发、协议写法、MiniPC 导航与视觉
 ├── 06-sentry/         哨兵应用结构、上游合并、jelly_sentry 并入
 ├── 07-power/          超级电容
 ├── 08-music/          蜂鸣器
@@ -50,9 +50,9 @@ agents/
 | --- | --- | --- |
 | `01-board` | C 板/mc02 的 BSP、构建、IMU、电机协议；EL05 与 CAN 实验记录 | `01-board/README.md` |
 | `02-conventions` | 编码与类布局、协作与验证、目录与接口、app 组织；全局重构记录 | `02-conventions/README.md` |
-| `03-control` | 四舵轮、靶车、拨弹与 GimbalClassic、VT13 操控量 | `03-control/README.md` |
+| `03-control` | 四舵轮、靶车、拨盘与 GimbalClassic、VT13 操控量 | `03-control/README.md` |
 | `04-leg` | 轮腿底盘与上下板、LQR、UI 槽位、力矩与功率分配 | `04-leg/README.md` |
-| `05-comm` | 裁判串口转发、协议解析写法、MiniPC 自瞄与导航 | `05-comm/README.md` |
+| `05-comm` | 裁判串口转发、协议解析写法、MiniPC 视觉与导航 | `05-comm/README.md` |
 | `06-sentry` | jelly_sentry/steer_sentry 应用结构、上游合并与移植 | `06-sentry/README.md` |
 | `07-power` | 超级电容辨识与功率控制 | `07-power/README.md` |
 | `08-music` | 蜂鸣器播放与音色实验归档 | `08-music/README.md` |
@@ -63,6 +63,6 @@ agents/
 面向队员和外部协作者的文档在根目录 `docs/`：
 
 - `docs/chassis-leg.md`：轮腿控制思路，面向刚接触代码的队员
-- `docs/minipc_protocol.md`：发给上位机的自瞄与导航对接文档
+- `docs/minipc_protocol.md`：发给上位机的视觉与导航对接文档
 
 硬件手册和比赛规则在 `reference/`：`reference/电机/`、`reference/C板/`、`reference/达妙mc02/`、`reference/<年份>规则/`。裁判协议和赛规默认用最新年份，先搜索关键词再局部读取。

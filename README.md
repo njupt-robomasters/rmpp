@@ -92,7 +92,7 @@ rmpp/
 
 | 需求 | 位置或命令 |
 | --- | --- |
-| 车辆参数、遥控映射、操控手感 | `app/<应用>/` 下 `chassis.cpp`、`gimbal.cpp`、`shooter.cpp` 顶部常量 |
+| 车辆参数、遥控映射、操控手感 | `app/<应用>/` 下 `chassis.cpp`、`gimbal.cpp`、`feeder.cpp` 顶部常量 |
 | 引脚、波特率等硬件配置 | `boards/<板卡>/rmpp.ioc`，外设实现在 `boards/<板卡>/bsp/` |
 | 应用使用的板卡 | `app/<应用>/board.cmake` 中的 `RMPP_BOARD` |
 | 新增应用后更新预设 | `python tools/update_presets.py` |

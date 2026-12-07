@@ -19,7 +19,7 @@ void VT13::add_0311_callback(RxCallback callback) {
 void VT13::update() {
     const float dt = std::clamp(update_timer.restart(), 0.0001f, 0.01f);
 
-    // 断联检测：输入与键盘斜坡复位，操控量随之为 0；比赛中只保留挡位，维持使能与摩擦轮状态
+    // 断联检测：输入与键盘斜坡复位，操控量随之为 0；比赛中只保留挡位，维持使能与对辊状态
     if (callback_timer.elapsed() > config.timeout) {
         is_connect = false;
         const Mode last_mode = rc.mode;
@@ -31,10 +31,10 @@ void VT13::update() {
             rc.mode = last_mode;
     }
 
-    // 挡位与自瞄；断联时挡位为 ERR
+    // 挡位与视觉；断联时挡位为 ERR
     is_enable = rc.mode == N || rc.mode == S;
-    bullet_speed = rc.mode == S ? config.bullet_speed : 0;
-    is_aim = rc.photo || mouse.right;
+    exit_speed = rc.mode == S ? config.exit_speed : 0;
+    is_vision = rc.photo || mouse.right;
 
     // 底盘：摇杆叠加键盘斜坡，W/S 前后、A/D 左右、Shift/Ctrl 逆/顺时针
     key_vx = get_key_speed(key_vx, key.w, key.s, config.vxy_max, config.axy, config.dxy, dt);
@@ -44,25 +44,25 @@ void VT13::update() {
     vy = std::clamp(rc.y * config.vxy_max + key_vy, -config.vxy_max, config.vxy_max);
     wr = std::clamp(rc.wheel * config.wr_max + key_wr, -config.wr_max, config.wr_max);
 
-    // 云台：摇杆叠加鼠标，摇杆上推抬头；按住 trigger 时 pitch 摇杆改为调弹频
+    // 云台：摇杆叠加鼠标，摇杆上推抬头；按住 trigger 时 pitch 摇杆改为调供料频率
     const float pitch_stick = rc.trigger ? 0 : rc.pitch;
     yaw_speed = std::clamp((rc.yaw + mouse.yaw) * config.yaw_speed_max, -config.yaw_speed_max, config.yaw_speed_max);
     pitch_speed = std::clamp(-(pitch_stick + mouse.pitch) * config.pitch_speed_max, -config.pitch_speed_max, config.pitch_speed_max);
 
-    // 弹频：滚轮由 0 上跳加一步、下跳减一步（只看正负号），限幅到 [min, max]
+    // 供料频率：滚轮由 0 上跳加一步、下跳减一步（只看正负号），限幅到 [min, max]
     if (last_mouse_wheel == 0 && mouse.wheel > 0)
-        config.bullet_freq = std::min(config.bullet_freq + config.bullet_freq_step, config.bullet_freq_max);
+        config.feed_rate = std::min(config.feed_rate + config.feed_rate_step, config.feed_rate_max);
     else if (last_mouse_wheel == 0 && mouse.wheel < 0)
-        config.bullet_freq = std::max(config.bullet_freq - config.bullet_freq_step, config.bullet_freq_min);
+        config.feed_rate = std::max(config.feed_rate - config.feed_rate_step, config.feed_rate_min);
     last_mouse_wheel = mouse.wheel;
 
-    // 发射：trigger 时 pitch 摇杆为弹频倍率，负值反转；否则鼠标左键按弹频
+    // 供料：trigger 时 pitch 摇杆为供料频率倍率，负值反转；否则鼠标左键按供料频率
     if (rc.trigger)
-        bullet_freq = rc.pitch * config.bullet_freq;
+        feed_rate = rc.pitch * config.feed_rate;
     else if (rc.mode == S && mouse.left)
-        bullet_freq = config.bullet_freq;
+        feed_rate = config.feed_rate;
     else
-        bullet_freq = 0;
+        feed_rate = 0;
 }
 
 void VT13::callback(const uint8_t* data, const size_t size) {

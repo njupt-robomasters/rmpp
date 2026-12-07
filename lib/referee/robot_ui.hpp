@@ -16,8 +16,8 @@ class RobotUi {
         // 提示条满量程
         float super_cap_max = 1;          // 超电能量占比，1 为满电
         float chassis_wr_max = 120 * rpm; // 底盘转速，rad/s
-        float bullet_freq_max = 10.0f;    // 弹频，Hz
-        float shoot_output_max = 20.0f;   // 拨弹电流/力矩，A / Nm
+        float feed_rate_max = 10.0f;      // 供料频率，Hz
+        float feed_output_max = 20.0f;    // 拨盘电流/力矩，A / Nm
     } const config;
 
     // 云台：相对底盘角度画中心圆弧，yaw、pitch 显示为度
@@ -27,17 +27,17 @@ class RobotUi {
     bool is_hurt = false;
     Angle hurt_dir{};
 
-    bool is_aim_detect = false; // 自瞄识别到目标，显示准星圆
+    bool is_vision_detect = false; // 视觉识别到目标，显示准星圆
 
-    // 超电能量占比，0～1；底盘转速，rad/s；设定弹频，Hz；拨弹实测电流或力矩，A 或 N·m
-    float super_cap = 0, chassis_wr = 0, bullet_freq = 0, shoot_output = 0;
+    // 超电能量占比，0～1；底盘转速，rad/s；设定供料频率，Hz；拨盘实测电流或力矩，A 或 N·m
+    float super_cap = 0, chassis_wr = 0, feed_rate = 0, feed_output = 0;
 
     // 设备状态颜色；yaw1 为底层转轴或轮腿下板，yaw2 为小 yaw，pitch1、pitch2 为俯仰关节，未使用的槽位保持白色
     Color w1 = WHITE, w2 = WHITE, w3 = WHITE, w4 = WHITE;
     Color s1 = WHITE, s2 = WHITE, s3 = WHITE, s4 = WHITE;
     Color yaw1 = WHITE, yaw2 = WHITE, pitch1 = WHITE, pitch2 = WHITE;
-    Color rub_left_stage1 = WHITE, rub_left_stage2 = WHITE, rub_right_stage1 = WHITE, rub_right_stage2 = WHITE;
-    Color shoot = WHITE, aim = WHITE, cap = WHITE;
+    Color roll_left_stage1 = WHITE, roll_left_stage2 = WHITE, roll_right_stage1 = WHITE, roll_right_stage2 = WHITE;
+    Color feed = WHITE, vision = WHITE, cap = WHITE;
 
     explicit RobotUi(const Config& config);
 

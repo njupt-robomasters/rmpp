@@ -15,8 +15,8 @@ void gimbal_loop() {
         gimbal.turn_yaw(180 * deg);
     last_r = vt13.key.r;
 
-    if (vt13.is_aim && aim.is_detect)
-        gimbal.set_angle(aim.yaw, aim.pitch);
+    if (vt13.is_vision && vision.is_detect)
+        gimbal.set_angle(vision.yaw, vision.pitch);
     else
         gimbal.set_speed(vt13.yaw_speed, vt13.pitch_speed);
 

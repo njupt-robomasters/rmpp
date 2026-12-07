@@ -38,7 +38,7 @@ struct Rig {
 };
 
 int main() {
-    // 窗口内仅小轴改变瞄准目标，头部总目标保持外部命令
+    // 窗口内仅小轴改变视觉目标，头部总目标保持外部命令
     Rig a;
     for (const float target : {20 * deg, -30 * deg, 44.9f * deg, -44.9f * deg}) {
         for (int i = 0; i < 20; i++) { a.tick(target); a.plant(); }
@@ -87,7 +87,7 @@ int main() {
     stop.tick(80 * deg);
     near(stop.g.yaw1.ref, 40 * deg);
 
-    // 小陀螺：大轴反向随底盘转，世界朝向保持，小轴只承担20度瞄准
+    // 小陀螺：大轴反向随底盘转，世界朝向保持，小轴只承担20度视觉
     Rig spin;
     spin.q2 = 20 * deg;
     for (int i = 0; i < 2000; i++) {

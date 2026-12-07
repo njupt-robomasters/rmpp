@@ -14,10 +14,10 @@
 | 过洞随头时的旋转 | 无过洞概念，`wr.input` 非零时优先 | 过洞分支直接取 `vt13.wr`，未操作时为 0，随头对准枪口 |
 | 导航断联 | 速度项清零，摇杆仍生效 | 还原：去掉 `nav.is_connect` 停车，导航量清零后摇杆照常；大小 yaw 反馈丢失仍停车 |
 | 导航上行 0xA4 | 上报目标点，按血量在中心/家之间切 | 默认去中心；有效血量 ≤120 回家、≥400 去中心。中心坐标在 `chassis.hpp` 通过注释切换，当前启用 `(1, 0)` m，比赛坐标 `(2.2, 4.7)` m 已注释；`nav.send()` 200 Hz |
-| 自主云台 | photo/右键的人工自瞄优先于自主状态机 | 还原：`vt13.is_aim && is_detect` 时直接跟随视觉角度，否则走锁定/扫描 |
+| 自主云台 | photo/右键的人工视觉优先于自主状态机 | 还原：`vt13.is_vision && is_detect` 时直接跟随视觉角度，否则走锁定/扫描 |
 | insta360 检查 | SCAN/INSTA360_CHECK/LOCK 三态 | 保持删除，新协议没有对应帧 |
-| fn 测试摩擦轮 | 比赛才开，测试需 S 挡 | 保持常开 |
-| N 挡发射 | 使能 | 保持失能 |
+| fn 测试对辊 | 比赛才开，测试需 S 挡 | 保持常开 |
+| N 挡供料 | 使能 | 保持失能 |
 | 自检 yaw 旋转 | 所有模式 | 保持现状，自检与比赛互斥，实际等价 |
 
 ## 小范围行为变化
@@ -28,10 +28,10 @@
 
 ## 改动
 
-- 新增 `app/steer_sentry/minipc.hpp`、`minipc.cpp`：`Aim`、`Nav` 从 `app.hpp` 移入，`minipc_loop()` 每周期填姿态、裁判数据和 yaw 编码器角，结构对齐 jelly_sentry 与 leg_up
+- 新增 `app/steer_sentry/minipc.hpp`、`minipc.cpp`：`Vision`、`Nav` 从 `app.hpp` 移入，`minipc_loop()` 每周期填姿态、裁判数据和 yaw 编码器角，结构对齐 jelly_sentry 与 leg_up
 - `app/steer_sentry/chassis.cpp`：加导航目标点状态机与 VT13 叠加
-- `app/steer_sentry/gimbal.cpp`：自主分支加人工自瞄优先
-- `app/steer_sentry/app.cpp`：CDC 错拍发送自瞄与导航，各 200 Hz
+- `app/steer_sentry/gimbal.cpp`：自主分支加人工视觉优先
+- `app/steer_sentry/app.cpp`：CDC 错拍发送视觉与导航，各 200 Hz
 - `docs/minipc_protocol.md`：导航断联说明改为停止自动平移、摇杆仍有效
 
 ## 验证
@@ -46,4 +46,4 @@
 - 导航目标点 `(2.2, 4.7)` 与 `(0, 0)` 是否与新版上位机自定位同系
 - 自主时摇杆和拨轮叠加后的方向与限幅
 - 导航断联后摇杆驾驶是否符合预期
-- 人工自瞄在自主期间接管与释放的过渡
+- 人工视觉在自主期间接管与释放的过渡

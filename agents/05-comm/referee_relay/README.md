@@ -21,7 +21,7 @@ leg_down 的 USART1 收发裁判系统（电源管理模块）串口，经 CAN1 
 - `RefereeSender`（`referee_sender.*`）：原 UiControl 图形构造与绘制接口并入，另加 `send_sentry_command()`（0x0120 → 0x8080）、`send_custom_info()`（0x0308，UTF-16LE 15 字）；20 个请求的队列，组帧时补发送者与本机选手端接收者（robot_id + 0x0100），本机 ID 未知时暂停，无选手端（工程、哨兵等）时丢弃发往本机选手端的 UI；0x0301 间隔 ≥ 1/30 s；同子内容、首图形同名的 MODIFY 原位替换，替代原写死的 0x160/0x170 名称判断；`clear_ui()` 只删 UI 请求
 - 图形编码改为位段结构体 `Figure` 直接拷贝；修正椭圆、圆弧半轴写入 details_c/d 的问题（协议为 details_d/e）；浮点数放大 1000 倍改为四舍五入（原截断使 1.234 显示为 1.233）
 - `RobotUi`（`robot_ui.*`）：按“谁持有谁更新”，`RefereeSender` 由 app 持有并 `send()`，`init(sender)`、`update(sender, display)` 调用时传入；app 启动时 `init()` 排入初始布局，删除 `initialized` 与 30 Hz `dashboard_timer`（由 MODIFY 合并限制积压）；公开成员改为 `update(const Display&)`，Config 字段 `max_*` → `*_max`；删除重复 `set_arc` 与 `is_bullet_speed`，`bullet` 数值直接转为整数显示
-- sentry：`misc.hpp` 定义 `referee_sender` 与 `ui({})`，`app_main()` 启动时 `ui.init(referee_sender)`；`update_ui()` 一次填写 `Display`，弹频不再由 `shooter_loop()` 写 UI
+- sentry：`misc.hpp` 定义 `referee_sender` 与 `ui({})`，`app_main()` 启动时 `ui.init(referee_sender)`；`update_ui()` 一次填写 `Display`，供料频率不再由 `feeder_loop()` 写 UI
 
 ## 复现
 

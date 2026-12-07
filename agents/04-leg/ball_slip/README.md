@@ -27,9 +27,9 @@
 | 参考 | 已核对的做法 | 对当前场景的取舍 |
 | --- | --- | --- |
 | 原参考 `E:/rm/code/bof/SOLDIER_LEG_4/Chassis` | `Task/Src/Chassis_Task.c:160` 先比较轮估航向和陀螺仪，或轮速和融合车速；再用四拍平均轮速增量与 IMU 单拍速度增量判滑。判滑后调整速度滤波和 LQR，并将该侧轮电流减半。该版本主循环确实调用；早期迁移记录对应另一份 `potential` 快照。 | 对突然空转有针对性，但增量阈值依赖采样周期和滤波窗口，小陀螺时关闭，控制动作也涉及轮端和姿态增益。首版不照搬。 |
-| [中国石油大学（北京）SPR，RM2026](https://bbs.robomaster.com/article/1884251?source=4) | 作者用卡尔曼缓解过小弹丸时的车速异常；KNN 用于离地、蹭台阶。附件 `chassis.7z` 内 `chassis/Task/chassis_task.c:290`、`:606` 还单独限制车速误差对摆腿力矩的贡献，原用途是限制功率。 | 借用“追速和稳姿态分开处理”的做法；单侧判据是本调研建议，SPR 的限幅值不作为本车阈值。 |
+| [中国石油大学（北京）SPR，RM2026](https://bbs.robomaster.com/article/1884251?source=4) | 作者用卡尔曼缓解过小料件时的车速异常；KNN 用于离地、蹭台阶。附件 `chassis.7z` 内 `chassis/Task/chassis_task.c:290`、`:606` 还单独限制车速误差对摆腿力矩的贡献，原用途是限制功率。 | 借用“追速和稳姿态分开处理”的做法；单侧判据是本调研建议，SPR 的限幅值不作为本车阈值。 |
 | [北京科技大学 Reborn，底盘源码](https://github.com/JerryGong0911/RM2024_Reborn_LegWheel_Chassis/blob/main/user/application/src/chassis.cpp#L376-L400) | 用轮腿运动学估计车速，再与 IMU 加速度融合；双侧估计支持力均低时将速度观测置零。 | 处理的是车速观测可信度。首版保留本车车速估计，先查追速摆矩是否助推抽动。 |
-| [小障碍物打滑实机对比](https://yuxiliu.com/zh/projects/slip-detection-and-control-of-wheel-robots-on-surface-with-minor-obstacles/) | 作者估计地面摩擦力，识别压过小石子或弹丸后的接触变化，再切换独立控制器；页面提供有无保护的实机对照。 | 适合研究接触状态。首版选择作用范围更小的摆矩保护，避免一次误判切换整车控制器。 |
+| [小障碍物打滑实机对比](https://yuxiliu.com/zh/projects/slip-detection-and-control-of-wheel-robots-on-surface-with-minor-obstacles/) | 作者估计地面摩擦力，识别压过小石子或料件后的接触变化，再切换独立控制器；页面提供有无保护的实机对照。 | 适合研究接触状态。首版选择作用范围更小的摆矩保护，避免一次误判切换整车控制器。 |
 
 磕台阶另属主动越障：`bof` 版由操作者预备，左右分别锁存“轮力矩指令大且腿倾角大”，双侧命中后关轮、收腿、回摆（`Task/Src/Chassis_Task.c:232`、`:989`）。两侧锁存没有配对时间窗，不能拿这套动作处理几拍的踩球扰动。
 

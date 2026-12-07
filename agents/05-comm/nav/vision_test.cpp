@@ -1,5 +1,5 @@
 #include "bsp/irq_lock.hpp"
-#include "minipc/aim.hpp"
+#include "minipc/vision.hpp"
 #include <algorithm>
 #include <array>
 #include <cassert>
@@ -97,30 +97,30 @@ static void set_rx_crc(std::array<uint8_t, RX_GOLDEN.size()>& frame) {
     frame[16] = static_cast<uint8_t>(crc >> 8);
 }
 
-static void check_target(const Aim& aim) {
-    assert(aim.is_connect && aim.is_detect && aim.is_fire);
-    assert(aim.yaw == 30 * deg && aim.pitch == 15 * deg && aim.distance == 3.5f);
+static void check_target(const Vision& vision) {
+    assert(vision.is_connect && vision.is_detect && vision.is_feed);
+    assert(vision.yaw == 30 * deg && vision.pitch == 15 * deg && vision.distance == 3.5f);
 }
 
-static void check_disconnect(const Aim& aim) {
-    assert(!aim.is_connect && !aim.is_detect && !aim.is_fire);
-    assert(aim.yaw == 0 && aim.pitch == 0 && aim.distance == 0);
+static void check_disconnect(const Vision& vision) {
+    assert(!vision.is_connect && !vision.is_detect && !vision.is_feed);
+    assert(vision.yaw == 0 && vision.pitch == 0 && vision.distance == 0);
 }
 
 int main() {
     // 任意位置拆分：半帧不发布，最后一字节到达时回调直接发布
-    const Aim::Config config{.cdc = Cdc(2)};
+    const Vision::Config config{.cdc = Cdc(2)};
     for (size_t split = 1; split < RX_GOLDEN.size(); split++) {
-        Aim aim(config);
+        Vision vision(config);
         receive(RX_GOLDEN.data(), split);
-        aim.update();
-        check_disconnect(aim);
+        vision.update();
+        check_disconnect(vision);
         receive(RX_GOLDEN.data() + split, RX_GOLDEN.size() - split);
-        check_target(aim);
+        check_target(vision);
     }
 
     // 噪声、重叠帧头后粘包：字段按载荷原样映射，识别标志为 0 时其余字段照常发布
-    Aim aim(config);
+    Vision vision(config);
     auto no_target = RX_GOLDEN;
     no_target[1] = 0;
     set_rx_crc(no_target);
@@ -128,7 +128,7 @@ int main() {
     stream.insert(stream.end(), RX_GOLDEN.begin(), RX_GOLDEN.end());
     stream.insert(stream.end(), no_target.begin(), no_target.end());
     receive(stream.data(), stream.size());
-    assert(aim.is_connect && !aim.is_detect && aim.is_fire && aim.yaw == 30 * deg);
+    assert(vision.is_connect && !vision.is_detect && vision.is_feed && vision.yaw == 30 * deg);
 
     // CRC 错误帧不刷新连接，超时后断联复位
     now = 201 * ms;
@@ -136,8 +136,8 @@ int main() {
         auto bad = RX_GOLDEN;
         bad[offset] ^= 0x80;
         receive(bad.data(), bad.size());
-        aim.update();
-        check_disconnect(aim);
+        vision.update();
+        check_disconnect(vision);
     }
 
     // 校验通过即原样接收，不检查浮点有限性
@@ -146,42 +146,42 @@ int main() {
     nonfinite[6] = 0x7F;
     set_rx_crc(nonfinite);
     receive(nonfinite.data(), nonfinite.size());
-    assert(aim.is_connect && std::isinf(static_cast<float>(aim.yaw)));
+    assert(vision.is_connect && std::isinf(static_cast<float>(vision.yaw)));
 
     // 每个位置缺 1 字节后紧跟完整帧，均恢复
     for (size_t offset = 0; offset < RX_GOLDEN.size(); offset++) {
         receive(no_target.data(), no_target.size());
-        assert(aim.is_connect && !aim.is_detect);
+        assert(vision.is_connect && !vision.is_detect);
         std::vector<uint8_t> broken(RX_GOLDEN.begin(), RX_GOLDEN.end());
         broken.erase(broken.begin() + offset);
         broken.insert(broken.end(), RX_GOLDEN.begin(), RX_GOLDEN.end());
         receive(broken.data(), broken.size());
-        check_target(aim);
+        check_target(vision);
     }
 
     // 断联只在 update 检查：超时前的半帧与超时后的尾段拼成完整帧时照常接收
     receive(RX_GOLDEN.data(), 8);
     now += 201 * ms;
-    aim.update();
-    check_disconnect(aim);
+    vision.update();
+    check_disconnect(vision);
     receive(RX_GOLDEN.data() + 8, RX_GOLDEN.size() - 8);
-    check_target(aim);
+    check_target(vision);
 
     // 上行：set_*() 直接写发送帧，send() 补 CRC；不做数值检查
-    aim.set_attitude(Quaternionf(0.875f, 0.5f, -0.25f, 0.75f));
-    aim.set_referee(false, 25);
+    vision.set_attitude(Quaternionf(0.875f, 0.5f, -0.25f, 0.75f));
+    vision.set_referee(false, 25);
     assert(tx_count == 0);
-    aim.send();
+    vision.send();
     assert(tx_count == 1 && std::ranges::equal(tx, TX_GOLDEN));
-    aim.send();
+    vision.send();
     assert(tx_count == 2 && std::ranges::equal(tx, TX_GOLDEN));
-    aim.set_referee(true, -1);
-    aim.send();
+    vision.set_referee(true, -1);
+    vision.send();
     assert(tx_count == 3 && tx[1] == 1);
     const uint8_t minus_one[]{0x00, 0x00, 0x80, 0xBF};
     assert(std::equal(tx.begin() + 2, tx.begin() + 6, minus_one));
-    aim.set_attitude(Quaternionf(std::numeric_limits<float>::quiet_NaN(), 0, 0, 0));
-    aim.send();
+    vision.set_attitude(Quaternionf(std::numeric_limits<float>::quiet_NaN(), 0, 0, 0));
+    vision.send();
     assert(tx_count == 4);
-    std::puts("Aim protocol tests passed");
+    std::puts("Vision protocol tests passed");
 }

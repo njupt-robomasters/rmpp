@@ -22,7 +22,7 @@
 - `app/leg/leg_up/chassis.cpp`：使能后首次 pause 上升沿置位锁存，之后 pause 切换腿长；失能或下板断联复位锁存
 - `lib/robot/chassis_leg.*`：保留 `allow_rescue` 与 `set_allow_rescue()`；控制帧删除自救位，`control_by_up()` 固定授权，FSi6X 保留 SWB 授权；`is_enable` 移到 public 供状态帧读取
 - `lib/robot/gimbal_classic.*`：删除 `use_angle_loop`，始终运行角度外环；`leg_up/gimbal.hpp` 同步删除配置项
-- `agents/03-control/shooter/gimbal_imu_test.cpp`：Fixture 改为用角度 PID 的 kp 模拟关闭外环，删除速度模式下外环目标跟随实测的断言
+- `agents/03-control/feeder/gimbal_imu_test.cpp`：Fixture 改为用角度 PID 的 kp 模拟关闭外环，删除速度模式下外环目标跟随实测的断言
 
 ## 协议
 
@@ -40,7 +40,7 @@
 - `python agents/04-leg/chassis/test_leg_up_control.py`：通过，覆盖使能锁存、腿长切换、断联复位、两帧位布局与编解码
 - `build/leg-leg_up`、`build/leg-leg_down`、`build/jelly_sentry`、`build/steer_sentry`、`build/test` 全部链接通过
 - clang-format 检查通过
-- `python agents/03-control/shooter/verify_gimbal_imu.py` 在 `test_speed_feedback` 的 `chassis_wr` 断言失败，基线 `a698a27` 同样失败，属于旧断言与当前 GimbalClassic 不再扣底盘转速的差异，与本次改动无关
+- `python agents/03-control/feeder/verify_gimbal_imu.py` 在 `test_speed_feedback` 的 `chassis_wr` 断言失败，基线 `a698a27` 同样失败，属于旧断言与当前 GimbalClassic 不再扣底盘转速的差异，与本次改动无关
 
 ## 待上车核对
 

@@ -22,12 +22,12 @@ inline VT13 vt13({
     .dr = INFINITY,
     .yaw_speed_max = 360 * deg_s,
     .pitch_speed_max = 360 * deg_s,
-    .bullet_speed = 20.0f,
-    .bullet_freq = 10.0f,
+    .exit_speed = 20.0f,
+    .feed_rate = 10.0f,
 });
 
 // fn 开关：VT13 在 N、S 挡时 fn 键置位、pause 键清除，失能或断联时清除
-// 场下调试哨兵自主行为用，底盘、云台、发射共用，同一周期内重复调用结果不变
+// 场下调试哨兵自主行为用，底盘、云台、供料共用，同一周期内重复调用结果不变
 inline bool is_sentry_test() {
     static bool is_fn = false;
     if (vt13.is_enable) {

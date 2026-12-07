@@ -29,7 +29,7 @@ void Vesc::set_current_brake(const float current) {
 }
 
 void Vesc::set_speed(const float speed) {
-    // 设定 0 且转速已低于释放阈值时发零电流，交给摩擦轮自由停转
+    // 设定 0 且转速已低于释放阈值时发零电流，交给对辊自由停转
     if (speed == 0 && std::fabs(this->speed) < release_speed) {
         set_current(0);
         return;

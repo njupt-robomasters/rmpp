@@ -2,10 +2,10 @@
 #include "bsp/irq_lock.hpp"
 #include "bsp/monitor.hpp"
 #include "chassis.hpp"
+#include "feeder.hpp"
 #include "gimbal.hpp"
 #include "melody/music/c5d5g5.hpp"
 #include "minipc.hpp"
-#include "shooter.hpp"
 #include <tuple>
 
 static void setup() {
@@ -22,10 +22,10 @@ static void send() {
     // CAN1：C 板 3 个发送邮箱、无软件队列，每拍至多 3 帧
     yaw1.send(); // 大yaw 1000 Hz
 
-    // 小yaw、拨弹、舵1/2 1000 Hz
+    // 小yaw、拨盘、舵1/2 1000 Hz
     CanFrame frame_1ff{.id = 0x1FF, .size = 8};
     yaw2.write_can_frame(frame_1ff);
-    shoot.write_can_frame(frame_1ff);
+    feed.write_can_frame(frame_1ff);
     s1.write_can_frame(frame_1ff);
     s2.write_can_frame(frame_1ff);
     Can(1).send(frame_1ff);
@@ -47,12 +47,12 @@ static void send() {
 
     // CAN2
     pitch.send(); // pitch 1000 Hz
-    rub1.send();  // 摩擦轮 1000 Hz
-    rub2.send();
+    roll1.send(); // 对辊 1000 Hz
+    roll2.send();
 
-    // CDC：自瞄与导航共用一路，错拍各 200 Hz
-    if (send_cnt % 5 == 0) // 自瞄 200 Hz
-        aim.send();
+    // CDC：视觉与导航共用一路，错拍各 200 Hz
+    if (send_cnt % 5 == 0) // 视觉 200 Hz
+        vision.send();
     else if (send_cnt % 5 == 2) // 导航 200 Hz
         nav.send();
 }
@@ -65,12 +65,12 @@ static void loop() {
     referee_loop();
     minipc_loop();
     chassis_loop();
-    const auto [is_detect, target_yaw, target_pitch, distance, is_fire] = [] {
+    const auto [is_detect, target_yaw, target_pitch, distance, is_feed] = [] {
         const IrqLock lock;
-        return std::tuple{aim.is_detect, aim.yaw, aim.pitch, aim.distance, aim.is_fire};
+        return std::tuple{vision.is_detect, vision.yaw, vision.pitch, vision.distance, vision.is_feed};
     }();
     gimbal_loop(is_detect, target_yaw, target_pitch, distance);
-    shooter_loop(is_fire);
+    feeder_loop(is_feed);
 
     send();
 }

@@ -12,7 +12,7 @@ inline Melody melody({});
 inline KvStore kv_store("jelly_sentry");
 
 // 遥控器：VT13 图传接 USART1（921600）
-// 平移 100W 下 2.3m/s、不限功率 3.2m/s，旋转 100W 下 107rpm、不限功率 155rpm；鼠标滚轮调节弹频
+// 平移 100W 下 2.3m/s、不限功率 3.2m/s，旋转 100W 下 107rpm、不限功率 155rpm；鼠标滚轮调节供料频率
 inline VT13 vt13({
     .uart = Uart(1),
     .vxy_max = 3.0f,
@@ -23,12 +23,12 @@ inline VT13 vt13({
     .dr = INFINITY,
     .yaw_speed_max = 720 * deg_s,
     .pitch_speed_max = 720 * deg_s,
-    .bullet_speed = 18.0f,
-    .bullet_freq = 10.0f,
+    .exit_speed = 18.0f,
+    .feed_rate = 10.0f,
 });
 
 // 测试锁存：VT13 在 N、S 挡时 fn 键置位、pause 键清除，失能或断联时清除
-// 场下调试哨兵自主行为用，底盘、云台、发射共用，同一周期内重复调用结果不变
+// 场下调试哨兵自主行为用，底盘、云台、供料共用，同一周期内重复调用结果不变
 inline bool is_sentry_test() {
     static bool is_fn = false;
     if (vt13.is_enable) {

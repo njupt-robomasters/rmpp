@@ -1,10 +1,10 @@
 #include "app.hpp"
 #include "bsp/monitor.hpp"
 #include "chassis.hpp"
+#include "feeder.hpp"
 #include "gimbal.hpp"
 #include "melody/music/c5d5g5.hpp"
 #include "minipc.hpp"
-#include "shooter.hpp"
 
 static void setup() {
     // 大 yaw 零位从 KvStore 读取，未标定时为 0；标定方法见 gimbal.cpp 组合键
@@ -32,11 +32,11 @@ static void send() {
     // CAN2
     pitch1.send();         // pitch1 1000 Hz
     pitch2.send();         // pitch2 1000 Hz
-    if (send_cnt % 2 == 0) // shoot 500 Hz
-        shoot.send();
-    if (send_cnt % 10 == 0) { // 摩擦轮 100 Hz
-        rub1.send();
-        rub2.send();
+    if (send_cnt % 2 == 0) // feed 500 Hz
+        feed.send();
+    if (send_cnt % 10 == 0) { // 对辊 100 Hz
+        roll1.send();
+        roll2.send();
     }
 
     // CAN3
@@ -44,8 +44,8 @@ static void send() {
         yaw2.send();
 
     // CDC
-    if (send_cnt % 4 == 0) // 自瞄 250 Hz
-        aim.send();
+    if (send_cnt % 4 == 0) // 视觉 250 Hz
+        vision.send();
     else if (send_cnt % 4 == 2) // 导航 250 Hz
         nav.send();
 }
@@ -59,7 +59,7 @@ static void loop() {
     minipc_loop();
     chassis_loop();
     gimbal_loop();
-    shooter_loop();
+    feeder_loop();
 
     send();
 }

@@ -1,9 +1,9 @@
 #include "sentry.hpp"
 #include "app.hpp"
 #include "chassis.hpp"
+#include "feeder.hpp"
 #include "gimbal.hpp"
 #include "minipc.hpp"
-#include "shooter.hpp"
 #include <random>
 
 // 回家途中，sentry_chassis() 维护
@@ -29,7 +29,7 @@ void sentry_chassis() {
     // 平移：雷达系按负小 yaw 角转到云台头部系，叠加以头部系为参考的遥控平移，不额外限幅
     const auto [nav_vx, nav_vy] = rotate(nav.vx, nav.vy, -gimbal.yaw2.measure);
 
-    // 转速：受击后短时间内提高，按最后一次弹丸受击刷新
+    // 转速：受击后短时间内提高，按最后一次料件受击刷新
     chassis.set_speed(nav_vx, nav_vy, time_since_hit() < SPIN_HIT_TIME ? SPIN_SPEED_HIT : SPIN_SPEED);
 }
 
@@ -40,17 +40,17 @@ static float next_pitch_scale() {
 }
 
 void sentry_gimbal() {
-    // 自瞄状态：锁定标志、锁定角、脱锁计时、扫描方向与速度倍率
+    // 视觉状态：锁定标志、锁定角、脱锁计时、扫描方向与速度倍率
     static bool is_lock = false, scan_up = false;
     static Angle lock_yaw, lock_pitch;
     static Timer lock_lost_timer;
     static float scan_scale = 1;
 
-    // 自瞄：允许交战且 5 m 内识别到目标时更新锁定，丢识别后保持最多 500 ms
-    if (aim.is_detect && aim.distance <= LOCK_DISTANCE && !is_go_home) {
+    // 视觉：允许交战且 5 m 内识别到目标时更新锁定，丢识别后保持最多 500 ms
+    if (vision.is_detect && vision.distance <= LOCK_DISTANCE && !is_go_home) {
         is_lock = true;
-        lock_yaw = aim.yaw;
-        lock_pitch = aim.pitch;
+        lock_yaw = vision.yaw;
+        lock_pitch = vision.pitch;
         lock_lost_timer.restart();
     } else if (lock_lost_timer.elapsed() > LOCK_TIMEOUT || is_go_home) {
         is_lock = false;
@@ -77,20 +77,20 @@ void sentry_gimbal() {
         gimbal.set_speed(SCAN_YAW_SPEED, -SCAN_PITCH_SPEED * scan_scale);
 }
 
-void sentry_shooter() {
-    // 场下测试：S 挡手动开摩擦轮，S 挡同时作为开火批准
+void sentry_feeder() {
+    // 场下测试：S 挡手动开对辊，S 挡同时作为放行批准
     if (is_sentry_test()) {
-        shooter.set_bullet_speed(vt13.bullet_speed);
-        if (aim.is_fire)
-            shooter.set_bullet_freq(vt13.bullet_freq);
+        feeder.set_exit_speed(vt13.exit_speed);
+        if (vision.is_feed)
+            feeder.set_feed_rate(vt13.feed_rate);
         else
-            shooter.set_bullet_freq(0);
+            feeder.set_feed_rate(0);
     } else {
-        // 比赛：自动开摩擦轮，未在回家途中且视觉许可时拨弹
-        shooter.set_bullet_speed(vt13.config.bullet_speed);
-        if (!is_go_home && aim.is_fire)
-            shooter.set_bullet_freq(vt13.config.bullet_freq);
+        // 比赛：自动开对辊，未在回家途中且视觉许可时拨盘
+        feeder.set_exit_speed(vt13.config.exit_speed);
+        if (!is_go_home && vision.is_feed)
+            feeder.set_feed_rate(vt13.config.feed_rate);
         else
-            shooter.set_bullet_freq(0);
+            feeder.set_feed_rate(0);
     }
 }

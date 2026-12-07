@@ -15,7 +15,7 @@ def main():
         "jelly_sentry": [*sorted((ROOT / "app/jelly_sentry").glob("*.cpp")),
                          *[ROOT / "lib" / name for name in (
                              "bsp/imu.cpp", "robot/chassis_matrix.cpp", "robot/gimbal_fold.cpp",
-                             "robot/gimbal_classic.cpp", "robot/shooter_17mm.cpp")]],
+                             "robot/gimbal_classic.cpp", "robot/feeder_17mm.cpp")]],
         "leg-leg_up": [ROOT / "app/leg/leg_up/gimbal.cpp", ROOT / "app/leg/leg_up/referee.cpp"],
     }
     summary = {}

@@ -86,4 +86,4 @@ g++ -std=c++23 -O2 -I../../lib -I../../lib/math power_sim.cpp ../../lib/power/su
 - 在线 C 挡优先使整车失能。N/S 挡请求 BOOST，受裁判失联和人工 OFF 保护，N 挡双传送带与拨盘目标归零
 - 整车 `rmpp_app` 局部编译和 750 项超电模式检查通过。充放电行为待台架验证
 
-- 用户补充 rub1/rub2 用于工业传送带。整车接通两路 VESC 发送，S 挡给速度目标，按住扳机后左摇杆上下给拨盘目标。2026-11-18 联调时用户确认只使用扳机与左摇杆。实现入口为 `app/jelly_sentry/shooter.cpp`，报文发送在 `app.cpp`
+- 整车接通两路 VESC 发送，S 挡给速度目标，按住扳机后左摇杆上下给拨盘目标。2026-11-18 联调时用户确认只使用扳机与左摇杆。实现入口为 `app/jelly_sentry/feeder.cpp`，报文发送在 `app.cpp`

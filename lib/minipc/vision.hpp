@@ -5,7 +5,7 @@
 #include "container/fifo.hpp"
 #include "math/angle.hpp"
 
-class Aim {
+class Vision {
   public:
     struct Config {
         Cdc cdc;
@@ -14,11 +14,11 @@ class Aim {
 
     bool is_connect = false;
 
-    // 自瞄目标，接收回调解析，断联时为 0；角度为最终 IMU 头的世界系目标
+    // 视觉目标，接收回调解析，断联时为 0；角度为最终 IMU 头的世界系目标
     // 线上 yaw 俯视逆时针为正，pitch 向下为正，内部同号
     bool is_detect = false;
     Angle yaw, pitch;
-    bool is_fire = false;
+    bool is_feed = false;
     float distance = 0; // 目标距离，m
 
   private:
@@ -29,7 +29,7 @@ class Aim {
     struct __attribute__((packed)) RxFrame {
         uint8_t sof;       // A1
         uint8_t is_detect; // 识别到目标为 1
-        uint8_t is_fire;   // 允许开火为 1
+        uint8_t is_fire;   // 允许放行为 1
         float yaw, pitch;  // 度；yaw 逆时针为正，pitch 向下为正
         float distance;    // m
         uint16_t crc;      // CRC16/MODBUS，覆盖帧头至距离，低字节在前
@@ -48,10 +48,10 @@ class Aim {
     Timer callback_timer;                   // 用于断联检测
 
   public:
-    explicit Aim(const Config& config);
+    explicit Vision(const Config& config);
 
     void set_attitude(const Quaternionf& quaternion);
-    void set_referee(bool is_red, float bullet_speed);
+    void set_referee(bool is_red, float exit_speed);
 
     void send();
 

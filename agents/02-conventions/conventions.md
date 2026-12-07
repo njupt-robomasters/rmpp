@@ -75,14 +75,14 @@
 ### 电机与闭环
 
 - `Motor` 只负责反馈、在线状态和电流/力矩设置，状态字段直接使用 `current/current_ref`、`torque/torque_ref`、`speed`、`angle`、`angle_multi`
-- `Motor::update()` 只维护连接状态，不执行闭环控制；速度和角度 PID 由底盘、云台、发射机构持有
+- `Motor::update()` 只维护连接状态，不执行闭环控制；速度和角度 PID 由底盘、云台、供料机构持有
 - PID 实现在 `lib/pid/pid.hpp` 与 `lib/pid/pid.cpp`，机构配置直接传入 PID 参数指针，不提供隐式默认 PID 参数
 - 电机型号在具体类中保留 `MAX_CURRENT`、`MAX_TORQUE`、`REDUCTION` 常量，构造时作为默认值传给 `Motor`；不使用 kt，电流与力矩按二者之比换算
 - PID 由持有方传入 `dt`；不使用的分支调用 `clear()`，clear 后首帧不差分
 
 ### 协议接收
 
-适用于 `lib/minipc`（Nav、Aim）、`lib/rc/vt13`、`lib/referee/referee` 等字节流协议；FSi6X 的 SBUS 无校验，按空闲中断整帧接收
+适用于 `lib/minipc`（Nav、Vision）、`lib/rc/vt13`、`lib/referee/referee` 等字节流协议；FSi6X 的 SBUS 无校验，按空闲中断整帧接收
 
 - 成员：`raw`（多方向时 `raw_rx`、`raw_tx`）保存最近一帧有效原始帧，断联后保留供 SWD 查看；`rx_fifo` 保存未解析字节，只在接收回调内读写；`callback_timer` 用于断联检测
 - `callback(const uint8_t* data, size_t size)` 逐字节 `rx_fifo.push()`，在 `while` 中依次：帧头不符丢弃 1 字节；不足整帧 `break`；校验不符丢弃 1 字节；有效帧整帧出队，复制到 `raw` 后解析，最后置 `is_connect` 并重启 `callback_timer`
@@ -142,18 +142,18 @@ float axy = 0, dxy = 0;
 bool is_enable = false; // N、S 挡使能
 float wr = 0;           // 旋转角速度，rad/s；逆时针为正
 
-// 云台：摇杆叠加鼠标，摇杆上推抬头；按住 trigger 时 pitch 摇杆改为调弹频
+// 云台：摇杆叠加鼠标，摇杆上推抬头；按住 trigger 时 pitch 摇杆改为调供料频率
 const float pitch_stick = rc.trigger ? 0 : rc.pitch;
 yaw_speed = std::clamp((rc.yaw + mouse.yaw) * config.yaw_speed_max, -config.yaw_speed_max, config.yaw_speed_max);
 
-// 弹频：滚轮由 0 上跳加一步、下跳减一步，限幅到 [min, max]
+// 供料频率：滚轮由 0 上跳加一步、下跳减一步，限幅到 [min, max]
 if (last_wheel == 0 && mouse.wheel > 0)
-    config.bullet_freq = std::min(config.bullet_freq + config.bullet_freq_step, config.bullet_freq_max);
+    config.feed_rate = std::min(config.feed_rate + config.feed_rate_step, config.feed_rate_max);
 last_wheel = mouse.wheel;
 
-// 发射：trigger 时 pitch 摇杆为弹频倍率，负值反转；否则鼠标左键按弹频
+// 供料：trigger 时 pitch 摇杆为供料频率倍率，负值反转；否则鼠标左键按供料频率
 if (rc.trigger)
-    bullet_freq = rc.pitch * config.bullet_freq;
+    feed_rate = rc.pitch * config.feed_rate;
 ```
 - STM32 生成代码和第三方原始代码保持原样；生成文件中的应用修改放在 USER CODE 区域
 - 遵循根 `.clang-format`，使用 `tools/format_code.py` 调用 CLion 同版本 clang-format

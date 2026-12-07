@@ -1,4 +1,4 @@
-"""在主机运行轮腿上板自瞄收发与控制回归。"""
+"""在主机运行轮腿上板视觉收发与控制回归。"""
 
 from pathlib import Path
 import subprocess
@@ -11,11 +11,11 @@ SOURCES = [
     "app/leg/leg_up/gimbal.cpp",
     "app/leg/leg_up/minipc.cpp",
     "app/leg/leg_up/referee.cpp",
-    "app/leg/leg_up/shooter.cpp",
+    "app/leg/leg_up/feeder.cpp",
     "lib/attitude/attitude.cpp",
     "lib/attitude/quaternion_ekf.cpp",
     "lib/bsp/imu.cpp",
-    "lib/minipc/aim.cpp",
+    "lib/minipc/vision.cpp",
     "lib/motor/gm6020.cpp",
     "lib/motor/m3508.cpp",
     "lib/motor/motor.cpp",
@@ -28,7 +28,7 @@ SOURCES = [
     "lib/referee/referee_sender.cpp",
     "lib/referee/robot_ui.cpp",
     "lib/robot/gimbal_classic.cpp",
-    "lib/robot/shooter_17mm.cpp",
+    "lib/robot/feeder_17mm.cpp",
 ]
 
 

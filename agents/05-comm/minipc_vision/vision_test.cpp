@@ -1,5 +1,5 @@
 #include "../15-minipc_nav/support.hpp"
-#include "minipc/aim.hpp"
+#include "minipc/vision.hpp"
 #include <bit>
 
 static std::vector<uint8_t> sent;
@@ -41,12 +41,12 @@ static std::array<uint8_t, 18> frame(const uint8_t detect = 1, const uint8_t fir
 }
 
 int main() {
-    Aim aim(Cdc(1), {});
+    Vision vision(Cdc(1), {});
     Nav nav({.cdc = Cdc(2)});
     const auto target = frame();
     const auto navigation = make_frame(1, -2, 0.1f, 0, 0, 1);
-    aim.set_referee(true, 25);
-    aim.update(90 * deg, -30 * deg, -45 * deg);
+    vision.set_referee(true, 25);
+    vision.update(90 * deg, -30 * deg, -45 * deg);
     CHECK(sent.size() == 21 && tx_channel == 1);
     CHECK(sent[0] == 0xA5 && sent[1] == 0x5A && sent[14] == 1);
     near(read_wire_float(sent.data() + 2), 90);
@@ -59,43 +59,43 @@ int main() {
     const int initial_count = tx_count;
     for (int i = 0; i < 1000; i++) {
         now_us += 1000;
-        aim.update(0.2f, -0.1f, 0.3f);
+        vision.update(0.2f, -0.1f, 0.3f);
     }
     CHECK(tx_count - initial_count == 200);
     near(read_wire_float(sent.data() + 2), 0.2f / deg);
-    aim.set_referee(false, NAN);
+    vision.set_referee(false, NAN);
     now_us += 5000;
-    aim.update(0, 0, 0);
+    vision.update(0, 0, 0);
     CHECK(sent[14] == 0);
     near(read_wire_float(sent.data() + 15), 0);
     const int before_busy = tx_count;
     tx_busy = true;
     now_us += 5000;
-    aim.update(0, 0, 0);
+    vision.update(0, 0, 0);
     CHECK(tx_count == before_busy);
     tx_busy = false;
     now_us += 5000;
-    aim.update(0.4f, 0, 0);
+    vision.update(0.4f, 0, 0);
     near(read_wire_float(sent.data() + 2), 0.4f / deg);
 
     // 首帧分片跨主循环，回调仅写待发布结果
     for (std::size_t i = 0; i < target.size(); i++) {
         feed(1, target.data() + i, 1);
-        CHECK(!aim.is_connect_vision);
-        aim.update(0, 0, 0);
-        CHECK(aim.is_connect_vision == (i == target.size() - 1));
+        CHECK(!vision.is_connect_vision);
+        vision.update(0, 0, 0);
+        CHECK(vision.is_connect_vision == (i == target.size() - 1));
     }
-    near(aim.vision.yaw, 90 * deg);
-    near(aim.vision.pitch, -30 * deg);
-    near(aim.vision.distance, 3.5f);
-    CHECK(aim.vision.is_detect && aim.vision.is_fire);
+    near(vision.yaw, 90 * deg);
+    near(vision.pitch, -30 * deg);
+    near(vision.distance, 3.5f);
+    CHECK(vision.is_detect && vision.is_feed);
 
     for (std::size_t split = 0; split <= target.size(); split++) {
         feed(1, target.data(), split);
-        aim.update(0, 0, 0);
+        vision.update(0, 0, 0);
         feed(1, target.data() + split, target.size() - split);
-        aim.update(0, 0, 0);
-        CHECK(aim.is_connect_vision && aim.vision.is_fire);
+        vision.update(0, 0, 0);
+        CHECK(vision.is_connect_vision && vision.is_feed);
     }
 
     // 插入、删除、CRC 破坏和重叠 SOF 后均能恢复
@@ -110,21 +110,21 @@ int main() {
             bytes.insert(bytes.end(), damaged.begin(), damaged.end());
             bytes.insert(bytes.end(), target.begin(), target.end());
             feed(1, bytes.data(), bytes.size());
-            aim.update(0, 0, 0);
-            CHECK(aim.vision.is_fire);
-            near(aim.vision.pitch, -30 * deg);
+            vision.update(0, 0, 0);
+            CHECK(vision.is_feed);
+            near(vision.pitch, -30 * deg);
         }
     }
 
-    // 丢目标立即撤销旧角度和开火许可，通信保持在线
+    // 丢目标立即撤销旧角度和放行许可，通信保持在线
     const auto lost = frame(0, 1);
     feed(1, lost.data(), lost.size());
-    aim.update(0, 0, 0);
-    CHECK(aim.is_connect_vision && !aim.vision.is_detect && !aim.vision.is_fire);
-    near(aim.vision.distance, 0);
-    near(aim.vision.yaw, 0);
+    vision.update(0, 0, 0);
+    CHECK(vision.is_connect_vision && !vision.is_detect && !vision.is_feed);
+    near(vision.distance, 0);
+    near(vision.yaw, 0);
     feed(1, target.data(), target.size());
-    aim.update(0, 0, 0);
+    vision.update(0, 0, 0);
     now_us += 150000;
     for (const auto& invalid : {frame(2), frame(1, 2), frame(1, 1, NAN), frame(1, 1, 0, INFINITY),
                                 frame(1, 1, 0, 0, -1), frame(1, 1, 0, 0, NAN)})
@@ -132,33 +132,33 @@ int main() {
     auto bad_crc = target;
     bad_crc[4] ^= 0x80;
     feed(1, bad_crc.data(), bad_crc.size());
-    aim.update(0, 0, 0);
-    CHECK(aim.is_connect_vision && aim.vision.is_fire);
+    vision.update(0, 0, 0);
+    CHECK(vision.is_connect_vision && vision.is_feed);
     now_us += 51000;
-    aim.update(0, 0, 0);
-    CHECK(!aim.is_connect_vision && !aim.vision.is_detect && !aim.vision.is_fire);
-    near(aim.vision.distance, 0);
+    vision.update(0, 0, 0);
+    CHECK(!vision.is_connect_vision && !vision.is_detect && !vision.is_feed);
+    near(vision.distance, 0);
 
     // 超时可分片恢复；CDC1/2 隔离，两个协议共用编码实现
     feed(1, target.data(), 9);
-    aim.update(0, 0, 0);
-    CHECK(!aim.is_connect_vision);
+    vision.update(0, 0, 0);
+    CHECK(!vision.is_connect_vision);
     feed(1, target.data() + 9, 9);
-    aim.update(0, 0, 0);
-    CHECK(aim.is_connect_vision && aim.vision.is_fire);
+    vision.update(0, 0, 0);
+    CHECK(vision.is_connect_vision && vision.is_feed);
     feed(2, navigation.data(), navigation.size());
     nav.update();
     near(nav.vx, 1);
-    near(aim.vision.yaw, 90 * deg);
+    near(vision.yaw, 90 * deg);
 
-    Aim custom(Cdc(3), {.timeout = 20 * ms});
+    Vision custom(Cdc(3), {.timeout = 20 * ms});
     feed(3, target.data(), target.size());
     custom.update(0, 0, 0);
     CHECK(custom.is_connect_vision);
     now_us += 21000;
     custom.update(0, 0, 0);
-    aim.update(0, 0, 0);
-    CHECK(!custom.is_connect_vision && aim.is_connect_vision);
+    vision.update(0, 0, 0);
+    CHECK(!custom.is_connect_vision && vision.is_connect_vision);
 
     // 任意噪声及多帧粘包，按最新有效结果发布
     uint32_t random = 19;
@@ -171,9 +171,9 @@ int main() {
         noise.insert(noise.end(), target.begin(), target.end());
         noise.insert(noise.end(), lost.begin(), lost.end());
         feed(1, noise.data(), noise.size());
-        aim.update(0, 0, 0);
-        CHECK(aim.is_connect_vision && !aim.vision.is_fire && !aim.vision.is_detect);
+        vision.update(0, 0, 0);
+        CHECK(vision.is_connect_vision && !vision.is_feed && !vision.is_detect);
     }
     CHECK(irq_depth == 0);
-    std::printf("Aim: %d checks passed\n", checks);
+    std::printf("Vision: %d checks passed\n", checks);
 }

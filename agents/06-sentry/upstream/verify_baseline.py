@@ -23,7 +23,7 @@ def active_sends(text):
 
 
 checks = []
-for relative in ("app/jelly_sentry/gimbal.hpp", "app/jelly_sentry/shooter.hpp", "app/jelly_sentry/chassis.hpp"):
+for relative in ("app/jelly_sentry/gimbal.hpp", "app/jelly_sentry/feeder.hpp", "app/jelly_sentry/chassis.hpp"):
     old = baseline(relative)
     new = (ROOT / relative).read_text(encoding="utf-8")
     for name, body in re.findall(r"inline Pid::Config (\w+)\s*=\s*\{([^}]+)\}", old):

@@ -2,9 +2,9 @@
 #include "app.hpp"
 #include "bsp/irq_lock.hpp"
 #include "chassis.hpp"
+#include "feeder.hpp"
 #include "gimbal.hpp"
 #include "minipc.hpp"
-#include "shooter.hpp"
 
 // 受击方向，收到新的 0x0206 时按装甲 ID 换算到 IMU 参考系并锁存
 static uint32_t last_hurt_sequence = 0;
@@ -59,8 +59,8 @@ void referee_loop() {
     ui.hurt_dir = hurt_dir - gimbal.yaw.imu.measure; // 相对云台
     {
         const IrqLock lock;
-        ui.is_aim_detect = aim.is_detect;
-        ui.aim = status_color(aim.is_connect); // 自瞄
+        ui.is_vision_detect = vision.is_detect;
+        ui.vision = status_color(vision.is_connect); // 视觉
     }
     ui.super_cap = super_cap.energy_ratio();
     if (!super_cap.is_connect)
@@ -72,8 +72,8 @@ void referee_loop() {
     else
         ui.cap = super_cap.is_cap_voltage_low() ? RobotUi::CYAN : RobotUi::GREEN;
     ui.chassis_wr = chassis.wr.measure;             // 底盘转速；反馈未知时由发送端显示 0
-    ui.bullet_freq = vt13.config.bullet_freq;       // 弹频，滚轮调节
-    ui.shoot_output = shoot.current;                // 拨弹电机电流
+    ui.feed_rate = vt13.config.feed_rate;           // 供料频率，滚轮调节
+    ui.feed_output = feed.current;                  // 拨盘电机电流
     ui.w1 = motor_color(w1.status(MOTOR_OVERHEAT)); // 底盘
     ui.w2 = motor_color(w2.status(MOTOR_OVERHEAT));
     ui.w3 = motor_color(w3.status(MOTOR_OVERHEAT));
@@ -85,8 +85,8 @@ void referee_loop() {
     ui.yaw1 = motor_color(yaw1.status(MOTOR_OVERHEAT)); // 云台
     ui.yaw2 = motor_color(yaw2.status(MOTOR_OVERHEAT));
     ui.pitch1 = motor_color(pitch.status(MOTOR_OVERHEAT));
-    ui.rub_left_stage1 = ui.rub_left_stage2 = motor_color(rub1.status(MOTOR_OVERHEAT, shooter.bullet_speed.ref != 0)); // 发射机构
-    ui.rub_right_stage1 = ui.rub_right_stage2 = motor_color(rub2.status(MOTOR_OVERHEAT, shooter.bullet_speed.ref != 0));
-    ui.shoot = motor_color(shoot.status(MOTOR_OVERHEAT));
+    ui.roll_left_stage1 = ui.roll_left_stage2 = motor_color(roll1.status(MOTOR_OVERHEAT, feeder.exit_speed.ref != 0)); // 供料机构
+    ui.roll_right_stage1 = ui.roll_right_stage2 = motor_color(roll2.status(MOTOR_OVERHEAT, feeder.exit_speed.ref != 0));
+    ui.feed = motor_color(feed.status(MOTOR_OVERHEAT));
     ui.update(referee_sender);
 }

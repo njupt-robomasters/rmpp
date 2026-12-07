@@ -10,9 +10,9 @@ OUT = ROOT / "agents/tmp/minipc_protocol/arm"
 
 # 构建目录 → 待编译文件；参数取同目标（lib 或 app）中已有条目，C 板与 mc02 各编一遍库
 JOBS = {
-    "jelly_sentry": ["lib/minipc/aim.cpp", "lib/minipc/nav.cpp",
+    "jelly_sentry": ["lib/minipc/vision.cpp", "lib/minipc/nav.cpp",
                      "app/jelly_sentry/app.cpp", "app/jelly_sentry/chassis.cpp"],
-    "steer_sentry": ["lib/minipc/aim.cpp", "lib/minipc/nav.cpp",
+    "steer_sentry": ["lib/minipc/vision.cpp", "lib/minipc/nav.cpp",
                      "app/steer_sentry/app.cpp", "app/steer_sentry/chassis.cpp"],
 }
 

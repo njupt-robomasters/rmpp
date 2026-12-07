@@ -45,12 +45,12 @@ struct VT13 {
         bool fn = false, pause = false;
     } rc;
     struct { bool e = false, z = false, x = false, c = false, v = false; } key;
-    bool is_enable = false, is_aim = false;
+    bool is_enable = false, is_vision = false;
     float vx = 0, vy = 0, wr = 0, yaw_speed = 0;
 } vt13;
 struct {
     bool is_detect = false;
-} aim;
+} vision;
 struct { bool is_connect = true; float angle = 0; } yaw;
 struct {
     struct { float chassis_power_limit = 120; } robot_status;
@@ -157,12 +157,12 @@ int main() {
     decoded = command();
     assert(decoded.wr == 0.25f);
     assert(decoded.yaw == -0.3f);
-    vt13.is_aim = true;
+    vt13.is_vision = true;
     assert(command().wr == 0.25f);
-    aim.is_detect = true;
+    vision.is_detect = true;
     decoded = command();
     assert(decoded.wr == 0 && decoded.yaw == -0.3f);
-    vt13.is_aim = false;
+    vt13.is_vision = false;
     assert(command().wr == 0.25f);
     for (const float side : {1.0f, -1.0f}) {
         const float offset = side * 90 * deg;

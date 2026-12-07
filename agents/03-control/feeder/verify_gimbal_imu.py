@@ -8,7 +8,7 @@ import subprocess
 
 ROOT = Path(__file__).resolve().parents[3]
 TASK = Path(__file__).resolve().parent
-OUT = ROOT / "agents/tmp/shooter/gimbal_imu"
+OUT = ROOT / "agents/tmp/feeder/gimbal_imu"
 
 
 def main():

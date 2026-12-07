@@ -2,20 +2,20 @@
 #include "gimbal.cpp"
 #include "minipc.cpp"
 #include "sentry.cpp"
-#include "shooter.cpp"
+#include "feeder.cpp"
 
 static void run(const bool is_detect = false, const Angle target_yaw = 0, const Angle target_pitch = 0, const float distance = 10) {
     now_us += 1000;
-    aim.is_detect = is_detect;
-    aim.yaw = target_yaw;
-    aim.pitch = target_pitch;
-    aim.distance = distance;
+    vision.is_detect = is_detect;
+    vision.yaw = target_yaw;
+    vision.pitch = target_pitch;
+    vision.distance = distance;
     vt13.rc.fn = test_active;
     vt13.rc.pause = !test_active;
     minipc_loop();
     chassis_loop();
     gimbal_loop();
-    shooter_loop();
+    feeder_loop();
 }
 
 static void nav_cmd() {
@@ -67,17 +67,17 @@ int main() {
     near(chassis.wr_input, vt13.config.wr_max);
     near(gimbal.yaw_speed, 180 * deg_s);
 
-    // 战术点位：100 HP 可交战，99 HP 回家并屏蔽拨弹，回满 maximum_HP 再出击；回家点按红蓝方区分，中心点共用
+    // 战术点位：100 HP 可交战，99 HP 回家并屏蔽拨盘，回满 maximum_HP 再出击；回家点按红蓝方区分，中心点共用
     test_active = false;
     referee.game_status.game_progress = Referee::GAMING;
     referee.robot_status.robot_id = 7; // 红方
     referee.robot_status.current_HP = 100;
-    aim.is_fire = true;
+    vision.is_feed = true;
     nav_cmd();
     run(true, 0.5f, 0, 2);
     CHECK(!is_go_home && gimbal.is_angle_cmd && gimbal.yaw_window);
-    near(shooter.bullet_speed, 18);
-    near(shooter.bullet_freq, 10);
+    near(feeder.exit_speed, 18);
+    near(feeder.feed_rate, 10);
     nav.send();
     float target[2];
     std::memcpy(target, cdc_tx[2].data() + 5, sizeof(target));
@@ -89,8 +89,8 @@ int main() {
     nav_cmd();
     run(true, 0.7f, 0, 2);
     CHECK(is_go_home && !gimbal.is_angle_cmd && !gimbal.yaw_window);
-    near(shooter.bullet_speed, 18);
-    near(shooter.bullet_freq, 0);
+    near(feeder.exit_speed, 18);
+    near(feeder.feed_rate, 0);
     nav.send();
     std::memcpy(target, cdc_tx[2].data() + 5, sizeof(target));
     near(target[0], -10.160f);
@@ -129,26 +129,26 @@ int main() {
     near(target[0], 6);
     near(target[1], -3.8f);
 
-    // 测试模式：摩擦轮与开火都要手动 S 挡
+    // 测试模式：对辊与放行都要手动 S 挡
     referee.game_status.game_progress = Referee::NOT_STARTED;
     test_active = true;
-    aim.is_fire = true;
+    vision.is_feed = true;
     nav_cmd();
     run(true, 0.2f, 0, 2);
-    near(shooter.bullet_speed, 0);
-    near(shooter.bullet_freq, 0);
+    near(feeder.exit_speed, 0);
+    near(feeder.feed_rate, 0);
     vt13.rc.mode = VT13::S;
-    vt13.bullet_speed = 18;
-    vt13.bullet_freq = 10;
+    vt13.exit_speed = 18;
+    vt13.feed_rate = 10;
     run(true, 0.2f, 0, 2);
-    near(shooter.bullet_speed, 18);
-    near(shooter.bullet_freq, 10);
+    near(feeder.exit_speed, 18);
+    near(feeder.feed_rate, 10);
 
     // C 挡失能
     vt13.rc.mode = VT13::C;
     vt13.is_enable = false;
     run(true, 0.2f, 0, 2);
-    CHECK(!gimbal.enabled && !shooter.enabled && !chassis.enabled);
+    CHECK(!gimbal.enabled && !feeder.enabled && !chassis.enabled);
 
     CHECK(irq_depth == 0);
     std::printf("Production gimbal flow: %d checks passed\n", checks);

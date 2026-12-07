@@ -25,7 +25,7 @@ void chassis_loop() {
     // 平移：按实测云台相对角把两轴速度投影到车头；跟随偏角仅进入下板航向误差
     leg_protocol.vx = vt13.vx * std::cos(yaw.angle) - vt13.vy * std::sin(yaw.angle);
     leg_protocol.yaw = is_spin || !yaw.is_connect ? 0.0f : static_cast<float>(Angle(yaw.angle + follow_offset));
-    const float yaw_feedforward = (vt13.is_aim && aim.is_detect) ? 0.0f : vt13.yaw_speed;
+    const float yaw_feedforward = (vt13.is_vision && vision.is_detect) ? 0.0f : vt13.yaw_speed;
     leg_protocol.wr = is_spin ? vt13.wr : yaw_feedforward;
     leg_protocol.trigger_jump = vt13.key.e || vt13.rc.fn;
 

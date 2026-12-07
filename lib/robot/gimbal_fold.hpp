@@ -123,7 +123,7 @@ class GimbalFold {
     // 设置头部世界 yaw/pitch 目标并清零速度指令，rad
     void set_angle(Angle yaw, Angle pitch);
 
-    // 自瞄识别到目标时启用小 yaw 优先窗口；窗口范围共用小 yaw 编码器软限位
+    // 视觉识别到目标时启用小 yaw 优先窗口；窗口范围共用小 yaw 编码器软限位
     void set_yaw_window(bool is_yaw_window);
 
     // 世界 yaw 目标相对转动 delta，rad；pitch 不变
