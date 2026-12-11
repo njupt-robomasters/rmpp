@@ -1,0 +1,3 @@
+[submodule "refs/shared-docs"]
+	path = refs/shared-docs
+	url = https://github.com/njupt-robomasters/shared-docs.git

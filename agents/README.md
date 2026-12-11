@@ -65,4 +65,4 @@ agents/
 - `docs/chassis-leg.md`：轮腿控制思路，面向刚接触代码的队员
 - `docs/minipc_protocol.md`：发给上位机的视觉与导航对接文档
 
-硬件手册和比赛规则在 `reference/`：`reference/电机/`、`reference/C板/`、`reference/达妙mc02/`、`reference/<年份>规则/`。裁判协议和赛规默认用最新年份，先搜索关键词再局部读取。
+硬件手册和比赛规则在 `refs/shared-docs/` 子模块：`refs/shared-docs/电机与电调/`、`refs/shared-docs/开发板/C板/`、`refs/shared-docs/开发板/达妙MC02/`、`refs/shared-docs/比赛规则/<年份>/`、`refs/shared-docs/裁判系统/`、`refs/shared-docs/控制理论/`。裁判协议和赛规默认用最新年份，先搜索关键词再局部读取。

@@ -355,7 +355,7 @@ def write_wav(path, samples):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("midi", nargs="?", default=str(ROOT / "reference/midi/always_with_me.mid"))
+    parser.add_argument("midi", nargs="?", default=str(ROOT / "midi/always_with_me.mid"))
     parser.add_argument("--out", default=str(ROOT / "agents/tmp/buzzer"))
     parser.add_argument("--start", type=float, default=0.0, help="输出起点 s")
     parser.add_argument("--seconds", type=float, default=0.0, help="输出时长 s，0 为到结尾")

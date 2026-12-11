@@ -81,7 +81,8 @@ rmpp/
 ├── lib/          公共算法与设备：电机、PID、IMU、遥控器、裁判系统等
 ├── boards/       板卡：CubeMX 工程 rmpp.ioc 与 BSP 外设实现
 ├── tools/        维护脚本
-├── reference/    电机、开发板手册与比赛规则、通信协议
+├── midi/         蜂鸣器曲目 MIDI 源文件
+├── refs/         参考资料子模块（shared-docs，需 git submodule update --init）
 ├── agents/       AI 的工作目录
 └── build/        构建输出，每个应用一个子目录
 ```

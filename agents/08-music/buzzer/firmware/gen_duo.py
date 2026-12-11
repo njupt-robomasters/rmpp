@@ -18,8 +18,8 @@ BASS_SHIFT = 12  # 伴奏移调，半音
 
 # (MIDI，常量名，旋律通道，伴奏通道)；通道布局因文件而异，按音轨名确认
 SONGS = [
-    ("reference/midi/你_从第15小节.mid", "NI", {0}, {1}),
-    ("reference/midi/always_with_me.mid", "ALWAYS_WITH_ME", {0, 1}, {2, 3}),
+    ("midi/你_从第15小节.mid", "NI", {0}, {1}),
+    ("midi/always_with_me.mid", "ALWAYS_WITH_ME", {0, 1}, {2, 3}),
 ]
 
 

@@ -20,7 +20,7 @@ SONGS = [
 ]
 
 for file, name, melody_tracks, chord_tracks in SONGS:
-    midi = mido.MidiFile(ROOT / "reference/midi" / file)
+    midi = mido.MidiFile(ROOT / "midi" / file)
     tracks = m2s.load_tracks(midi)
     names = {i: m2s.track_name(midi.tracks[i]) for i in tracks}
     suggested, _ = m2s.suggest(tracks, names)

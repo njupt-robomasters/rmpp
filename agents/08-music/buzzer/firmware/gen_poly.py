@@ -20,10 +20,10 @@ CHORD_MIN = 48  # 伴奏最低音 C3
 
 # (MIDI，常量名，旋律通道，伴奏通道)；通道布局因文件而异，按音轨名确认
 SONGS = [
-    ("reference/midi/你_从第15小节.mid", "NI", {0}, {1}),
-    ("reference/midi/always_with_me.mid", "ALWAYS_WITH_ME", {0, 1}, {2, 3}),
+    ("midi/你_从第15小节.mid", "NI", {0}, {1}),
+    ("midi/always_with_me.mid", "ALWAYS_WITH_ME", {0, 1}, {2, 3}),
     # 主旋律（钢琴）通道 0、伴奏（吉他）通道 1；不取主旋和音（弦乐）通道 2 与伴奏和音通道 4（与通道 1 完全重复）
-    ("reference/midi/平凡之路.mid", "PING_FAN_ZHI_LU", {0}, {1}),
+    ("midi/平凡之路.mid", "PING_FAN_ZHI_LU", {0}, {1}),
 ]
 
 
