@@ -10,6 +10,7 @@ static uint32_t last_hurt_sequence = 0;
 static bool has_hurt = false;
 static Angle hurt_dir;
 static Timer hurt_timer; // 上次受击后重新开始
+static Timer ui_timer;   // 动态图形生成和交互组帧独立计时
 
 // 下板：断联粉色、上板未使能白色、倒地青色、正常绿色
 static RobotUi::Color down_color() {
@@ -79,6 +80,10 @@ void referee_loop() {
             has_hurt = true;
         }
     }
+
+    if (ui_timer.elapsed() < RefereeSender::INTERACTION_PERIOD)
+        return;
+    ui_timer.restart();
 
     // 云台角度：编码器角度用于朝向弧，IMU 角度用于数值显示
     ui.yaw_ecd = yaw.angle;
