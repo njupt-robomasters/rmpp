@@ -1,6 +1,6 @@
 # 06 哨兵
 
-状态：接入上游 `1cb6bbf` 后保留本地视觉窗口；当前 pitch2 已按用户要求恢复编码器速度反馈及原 PID，保留用户调整的 −0.14 rad 下限，本次局部编译和格式检查通过，待用户审计
+状态：jelly_sentry 已接入新版导航协议（`0xA3` 三态 `yaw_mode` + `wr`、`0xA4` 17 B 含 `goal_valid`/`fold_state`（含 `4=FAULT`）、200 Hz 上行、500 ms 超时）、顺序互锁折叠状态机（`pitch1` 串级无重力补偿 + `yaw2` 编码器相对环）、`pitch2` 展开/过渡态 IMU 双环与 `FOLDED` 独立编码器串级闭环（PID 暂 0、非展开期无限位）及 VT13 按键改造；待上车实测参数并整定 `pitch1` / `pitch2` PID
 
 ## 任务记录
 
@@ -16,12 +16,13 @@
 ## 关键行为
 
 - `steer_sentry` 保留蜂鸣器启动提示音，应用不驱动板载 RGB 灯
-- `jelly_sentry` 使用 mc02，CDC1 视觉、CDC2 导航，错拍各250 Hz；`steer_sentry` 使用 C 板，Vision 与 Nav 共用 CDC1，错拍各200 Hz
-- 两车均按雷达系接收导航速度，经负小 yaw 转到头部系后叠加遥控；jelly_sentry 自主小陀螺默认 45 rpm，最近 5 s 内被料件击中提高到 90 rpm 并按最后一次受击刷新、过洞标志暂不处理，steer_sentry 按过洞标志 1 随头、0 小陀螺
-- 自主时 steer_sentry 叠加VT13平移与旋转并限幅，导航断联后摇杆照常；jelly_sentry 在线时叠加平移并保留相加结果
-- 两车按血量在中心点与家之间切换导航上行目标点；jelly_sentry 在 `sentry.cpp` 用 `is_go_home` 以中心 `(6.0, -3.8)` m 为目标，不依赖裁判 RFID，`<100` HP 回家 `(0.15, -0.15)` m 直至满血并期间屏蔽视觉与拨盘
+- `jelly_sentry` 使用 mc02，CDC1 视觉（250 Hz）、CDC2 导航（200 Hz）；`steer_sentry` 使用 C 板，Vision 与 Nav 共用 CDC1，错拍各200 Hz（本次未修改 `steer_sentry`）
+- `jelly_sentry` 按雷达系接收导航速度，经负小 yaw 转到头部系后交由底盘；自主在线时 `FREE_SPIN` 默认 45 rpm（受击 5 s 内 90 rpm），`NAV_WR` / `TUNNEL_DUCK` 停小陀螺并严格按 `nav.wr` 旋转；过洞或处于 `FOLDED` / `FOLDING` / `UNFOLDING` 发生断联时统一切回折叠且 `wr = 0` 原地停转，其余常规断联原地小陀螺并照常扫描、自瞄与击打
+- `jelly_sentry` 遥控模式调用 `nav.clear_target()`（`goal_valid = 0`），自主模式按血量在 `CENTER_X/Y` 与 `HOME_X/Y` 间切换并置 `goal_valid = 1`
+- `jelly_sentry` VT13 按键：N/S 挡 `pause` 按下沿切换哨兵测试模式（失能/断联清除）；N/S 挡 `fn` 按下沿切换折叠/抬头（人工模式与导航断联生效，哨兵且导航在线时只听 `TUNNEL_DUCK`、断联前为过洞或非展开态时统一切回折叠）；C 挡 `fn + photo` 标定大 yaw 零点不变
+- `jelly_sentry` 启用 `pitch1` 编码器位置-速度串级闭环（无重力补偿，PID 参数暂填 0 待整定）及顺序互锁折叠状态机：折叠先将 `yaw2` 转至最右收纳位再压 `pitch1`，展开先抬 `pitch1` 越过干涉区加迟滞再回 `yaw2`；到位判据为位置容差 + `100 ms`，取消跟踪误差堵转与 `pitch1` 实测越界故障，仅保留单阶段总超时（`fold_timeout`）：超时先回退至安全稳态并上报真实姿态（不停底盘），冷却 `1 s` 自动重试；回退仍超时或四云台电机任一离线报 `FAULT`（原位保持并停底盘），重连或冷却 `1 s` 后仅按 `pitch1` 实测角自动重分类为 `UNFOLDED` / `FOLDED`；失能且四电机在线按 `pitch1` 上报 `UNFOLDED` / `FOLDED`，任一离线报 `FAULT`。`pitch2` 在展开与过渡态采用 IMU 世界角外环 + IMU 俯仰角速度内环（PID 暂填 0 待整定；仅战斗态保留编码器软限位，过渡态斜坡回世界俯仰 `0°`），进入 `FOLDED` 后直接以独立编码器串级 PID 闭 `pitch2_fold_ecd`（无斜坡、无限位、不受 IMU/坡道影响）；非展开态或折叠请求期间屏蔽云台扫描、自瞄追踪、小 yaw 窗口与自主拨盘；人工模式非展开态摇杆平移按 `-gimbal.yaw2.measure` 转至大 yaw 正前方
 - jelly_sentry 整车使能取 `vt13.is_enable`（N、S 挡），C 挡和断联时不使能；正赛中断联由 VT13 保持挡位，链路抖动不改变使能
-- jelly_sentry 自主云台不在回家途中且识别到目标时启用小 yaw ±50° 优先窗口。yaw1/yaw2 四组 PID 参数已从 Ember 保存到源码，待用户审计；pitch2 保留编码器速度内环和原 PID，编码器软限位为 −8°～18°
+- jelly_sentry 自主云台不在回家途中且识别到目标时启用小 yaw ±50° 优先窗口。yaw1/yaw2 四组 PID 参数已从 Ember 保存到源码，待用户审计；pitch2 战斗编码器软限位为 −8°～18°
 - 对辊正常遥控采用上游：默认 18 m/s，N 挡出口速度为零但供料机构保持使能；自主供料比赛中自动开轮，场下测试模式需手动 S 挡，S 挡同时作为放行批准。回家期间禁拨盘
 - 自主云台：steer_sentry 的 photo/右键人工视觉优先于锁定状态机
 - 超电、UI、裁判和视觉细节分别见 `../07-power/`、`../05-comm/`、`../02-conventions/application.md`

@@ -2,7 +2,7 @@
 
 状态：已并入 master，待用户审计与上车；导航上行目标坐标未接入
 
-2026-11-24 用户授权在当前工作区实施。对接文档见根目录 `docs/minipc_protocol.md`，模块说明见 `agents/05-comm/minipc.md`。
+2026-11-24 用户授权在当前工作区实施。对接文档见 `lib/minipc/protocol.md`，模块说明见 `agents/05-comm/minipc.md`。
 
 ## 用户要求
 
@@ -65,7 +65,7 @@ python tools/format_code.py --clang-format "E:/rm/code/potential/rmpp/agents/tmp
 ## 遗留
 
 - 导航上行目标坐标来源待接入，x/y 默认零；2026-11-25 jelly_sentry 已在 200 Hz 的 minipc_send() 中调用 Nav::send(yaw_ecd)，大 yaw 离线或角度非有限时跳过。steer_sentry 的上行调用待接入。候选来源为裁判 0x0303 选手端小地图指令（`Referee::map_command`，当前为私有成员），需确认与上位机自定位同系后再接
-- 上位机侧联调用 `docs/minipc_protocol.md` 的参考帧
+- 上位机侧联调用 `lib/minipc/protocol.md` 的参考帧
 
 ## 轮腿上板接入
 

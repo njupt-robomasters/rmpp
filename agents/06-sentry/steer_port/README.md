@@ -32,7 +32,7 @@
 - `app/steer_sentry/chassis.cpp`：加导航目标点状态机与 VT13 叠加
 - `app/steer_sentry/gimbal.cpp`：自主分支加人工视觉优先
 - `app/steer_sentry/app.cpp`：CDC 错拍发送视觉与导航，各 200 Hz
-- `docs/minipc_protocol.md`：导航断联说明改为停止自动平移、摇杆仍有效
+- `lib/minipc/protocol.md`：导航断联说明改为停止自动平移、摇杆仍有效
 
 ## 验证
 

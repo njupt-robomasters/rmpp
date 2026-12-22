@@ -23,19 +23,21 @@ void gimbal_loop() {
     if (is_sentry_active()) {
         sentry_gimbal();
     } else {
-        // VT13：R 键掉头；photo 或右键视觉且识别到目标时跟随视觉角度，否则摇杆与鼠标速度已是限幅后的操控量
+        // VT13：R 键掉头；展开态下 photo 或右键视觉且识别到目标时跟随视觉角度，否则摇杆与鼠标速度已是限幅后的操控量
+        const bool is_unfolded = gimbal.fold_state == GimbalFold::UNFOLDED && !is_fold_request();
         if (vt13.key.r && !last_r)
             gimbal.turn_yaw(180 * deg);
         last_r = vt13.key.r;
 
-        if (vt13.is_vision && vision.is_detect)
+        if (is_unfolded && vt13.is_vision && vision.is_detect)
             gimbal.set_angle(vision.yaw, vision.pitch);
         else
             gimbal.set_speed(vt13.yaw_speed, vt13.pitch_speed);
 
-        // 识别到装甲板时小 yaw 优先
-        gimbal.set_yaw_window(vision.is_detect);
+        // 展开态下识别到装甲板时小 yaw 优先
+        gimbal.set_yaw_window(is_unfolded && vision.is_detect);
     }
 
+    gimbal.set_fold(is_fold_request());
     gimbal.update(attitude.q, imu.gyro);
 }

@@ -89,12 +89,12 @@ static uint16_t reference_crc(const uint8_t* bytes, const std::size_t size) {
     return crc;
 }
 
-// 导航下行 24 字节：A3、过洞标志、vx、vy、yaw、x、y、CRC16；CRC 覆盖从帧头到 y
+// 导航下行 24 字节：A3、yaw_mode、vx、vy、wr、x、y、CRC16；CRC 覆盖从帧头到 y
 static std::array<uint8_t, 24> make_frame(
-    const float vx, const float vy, const float yaw, const float x, const float y, const uint8_t is_through_hole) {
+    const float vx, const float vy, const float wr, const float x, const float y, const uint8_t yaw_mode) {
     std::array<uint8_t, 24> bytes{0xA3};
-    bytes[1] = is_through_hole;
-    const float values[] = {vx, vy, yaw, x, y};
+    bytes[1] = yaw_mode;
+    const float values[] = {vx, vy, wr, x, y};
     for (int i = 0; i < 5; i++) {
         uint32_t bits;
         std::memcpy(&bits, &values[i], 4);

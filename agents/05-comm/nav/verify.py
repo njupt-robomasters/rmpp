@@ -22,7 +22,12 @@ def main():
     shared_zig = ROOT / "agents/.tools/ziglang/zig.exe"
     compiler = shared_zig if shared_zig.exists() else OUT / "tools/ziglang/zig.exe"
     env = {**os.environ, "ZIG_GLOBAL_CACHE_DIR": str(OUT / "zig_cache"),
-           "ZIG_LOCAL_CACHE_DIR": str(OUT / "zig_local_cache")}
+           "ZIG_LOCAL_CACHE_DIR": str(OUT / "zig_local_cache"),
+           "LOCALAPPDATA": str(OUT / "localappdata"),
+           "TEMP": str(OUT / "tmp"),
+           "TMP": str(OUT / "tmp")}
+    (OUT / "localappdata").mkdir(parents=True, exist_ok=True)
+    (OUT / "tmp").mkdir(parents=True, exist_ok=True)
     common = [str(compiler), "c++", "-std=c++23", "-O1", "-Wall", "-Wextra",
               "-Wno-unknown-pragmas", "-Wno-unused-function",
               "-DEIGEN_DONT_VECTORIZE", "-DEIGEN_MAX_ALIGN_BYTES=0",
@@ -36,7 +41,7 @@ def main():
     shutil.copyfile(ROOT / "app/jelly_sentry/sentry.hpp", OUT / "sentry.hpp")
     shutil.copyfile(ROOT / "app/jelly_sentry/feeder.cpp", OUT / "feeder.cpp")
     production_app = (ROOT / "app/jelly_sentry/app.hpp").read_text(encoding="utf-8")
-    app_functions = production_app[production_app.index("inline bool is_sentry_test()") :]
+    app_functions = production_app[production_app.index("// 测试与折叠模式状态") :]
     app_stub = (TASK / "chassis_app.hpp").read_text(encoding="utf-8")
     (OUT / "app.hpp").write_text(app_stub + "\n" + app_functions, encoding="utf-8")
     for header in ["chassis.hpp", "gimbal.hpp", "minipc.hpp", "feeder.hpp"]:
@@ -63,13 +68,14 @@ def main():
         return
 
     summary = {}
-    for preset in ["jelly_sentry", "steer_sentry"]:
+    for preset in ["jelly_sentry"]:
         database = ROOT / "build" / preset / "compile_commands.json"
         if not database.exists():
             continue
         rows = json.loads(database.read_text(encoding="utf-8"))
         selected = [row for row in rows if "/app/" in row["file"].replace("\\", "/")
-                    or row["file"].endswith("/lib/minipc/nav.cpp")]
+                    or row["file"].endswith("/lib/minipc/nav.cpp")
+                    or row["file"].endswith("/lib/robot/gimbal_fold.cpp")]
         for row in selected:
             source = Path(row["file"]).relative_to(ROOT).as_posix()
             output = OUT / (preset + "_" + source.replace("/", "_") + ".obj")

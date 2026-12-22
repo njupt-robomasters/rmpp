@@ -43,10 +43,10 @@ static void send() {
     if (send_cnt % 2 == 0) // 小yaw 500 Hz
         yaw2.send();
 
-    // CDC
-    if (send_cnt % 4 == 0) // 视觉 250 Hz
+    // CDC：视觉 250 Hz（CDC1），导航 200 Hz（CDC2）
+    if (send_cnt % 4 == 0)
         vision.send();
-    else if (send_cnt % 4 == 2) // 导航 250 Hz
+    if (send_cnt % 5 == 0)
         nav.send();
 }
 
@@ -57,6 +57,7 @@ static void loop() {
 
     referee_loop();
     minipc_loop();
+    update_sentry_mode(gimbal.fold_state);
     chassis_loop();
     gimbal_loop();
     feeder_loop();

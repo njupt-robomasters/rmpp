@@ -2,9 +2,19 @@
 
 // 仅替换设备与调度依赖，chassis.cpp 与 gimbal.cpp 的完整生产控制流程原样编译
 #include "math/angle.hpp"
+#include "robot/gimbal_fold.hpp"
 #include "support.hpp"
 
-inline constexpr float PITCH_MIN = -0.1f, PITCH_MAX = 0.314f;
+// 本周期导航快照，与 app/jelly_sentry/minipc.hpp 保持一致
+struct NavState {
+    bool is_connect = false;
+    Nav::YawMode yaw_mode = Nav::FREE_SPIN;
+    float vx = 0, vy = 0;
+    float wr = 0;
+};
+
+inline constexpr float PITCH_MIN = -8 * deg, PITCH_MAX = 18 * deg;
+inline constexpr float SCAN_PITCH_MIN = -8 * deg, SCAN_PITCH_MAX = 18 * deg;
 
 struct ChassisMatrix {
     enum Mode { DETACH_MODE,
@@ -138,9 +148,10 @@ inline struct {
 } yaw2;
 
 inline struct {
-    bool enabled = false, is_angle_cmd = false, yaw_window = false;
+    bool enabled = false, is_angle_cmd = false, yaw_window = false, is_fold = false;
     float yaw_speed = 0, pitch_speed = 0, chassis_wr = 0, turned = 0;
     Angle angle_yaw, angle_pitch, updated_yaw, updated_pitch;
+    GimbalFold::FoldState fold_state = GimbalFold::UNFOLDED;
 
     struct {
         Angle ref, measure, ecd_measure;
@@ -177,6 +188,10 @@ inline struct {
 
     void set_yaw_window(const bool value) {
         yaw_window = value;
+    }
+
+    void set_fold(const bool value) {
+        is_fold = value;
     }
 
     void update(const Quaternionf&, const Vector3f&) {}
@@ -216,8 +231,12 @@ inline struct {
 } melody;
 
 inline Nav nav({.cdc = Cdc(2)});
-inline bool is_nav_through_hole = false;
-inline bool test_active = true;
+inline NavState nav_state;
+inline float mock_time_since_hit = INFINITY;
+
+inline float time_since_hit() {
+    return mock_time_since_hit;
+}
 
 inline struct {
     bool enabled = false;

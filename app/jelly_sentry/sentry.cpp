@@ -26,11 +26,24 @@ void sentry_chassis() {
     else
         nav.set_target(CENTER_X, CENTER_Y);
 
-    // 平移：雷达系按负小 yaw 角转到云台头部系，叠加以头部系为参考的遥控平移，不额外限幅
-    const auto [nav_vx, nav_vy] = rotate(nav.vx, nav.vy, -gimbal.yaw2.measure);
+    // 平移：雷达系按负小 yaw 角转到云台头部系
+    const auto [nav_vx, nav_vy] = rotate(nav_state.vx, nav_state.vy, -gimbal.yaw2.measure);
 
-    // 转速：受击后短时间内提高，按最后一次料件受击刷新
-    chassis.set_speed(nav_vx, nav_vy, time_since_hit() < SPIN_HIT_TIME ? SPIN_SPEED_HIT : SPIN_SPEED);
+    // 旋转：在线按 yaw_mode（FREE_SPIN 自由小陀螺，NAV_WR / TUNNEL_DUCK 服从 nav.wr）；离线时过洞或非展开态（含 FAULT）停转，其余原地小陀螺
+    const float spin_wr = time_since_hit() < SPIN_HIT_TIME ? SPIN_SPEED_HIT : SPIN_SPEED;
+    float wr = 0;
+    if (nav_state.is_connect) {
+        if (nav_state.yaw_mode == Nav::NAV_WR || nav_state.yaw_mode == Nav::TUNNEL_DUCK)
+            wr = nav_state.wr;
+        else
+            wr = spin_wr;
+    } else {
+        const bool keep_fold_stop = is_tunnel_offline() || gimbal.fold_state != GimbalFold::UNFOLDED;
+        if (!keep_fold_stop)
+            wr = spin_wr;
+    }
+
+    chassis.set_speed(nav_vx, nav_vy, wr);
 }
 
 // pitch 扫描速度倍率：标准库 LCG 取 0.5～1，只放慢不超过额定值；换值让 pitch 与 yaw 的周期不成固定比例，避免每圈同一朝向的死区
@@ -46,7 +59,15 @@ void sentry_gimbal() {
     static Timer lock_lost_timer;
     static float scan_scale = 1;
 
-    // 视觉：允许交战且 5 m 内识别到目标时更新锁定，丢识别后保持最多 500 ms
+    // 非展开或折叠请求期间：退出视觉锁定、关闭扫描与小 yaw 窗口，云台保持当前朝向
+    if (gimbal.fold_state != GimbalFold::UNFOLDED || is_fold_request()) {
+        is_lock = false;
+        gimbal.set_yaw_window(false);
+        gimbal.set_speed(0, 0);
+        return;
+    }
+
+    // 视觉：允许交战且 LOCK_DISTANCE 内识别到目标时更新锁定，丢识别后保持最多 LOCK_TIMEOUT
     if (vision.is_detect && vision.distance <= LOCK_DISTANCE && !is_go_home) {
         is_lock = true;
         lock_yaw = vision.yaw;
@@ -63,11 +84,11 @@ void sentry_gimbal() {
         return;
     }
 
-    // 扫描：yaw 匀速，pitch 在编码器软限位间往返，每到端点换一次速度倍率
-    if (gimbal.pitch.ecd_ref >= PITCH_MAX) {
+    // 扫描：yaw 匀速，pitch 在自主扫描端点间往返，每到端点换一次速度倍率
+    if (gimbal.pitch.ecd_ref >= SCAN_PITCH_MAX) {
         scan_up = false;
         scan_scale = next_pitch_scale();
-    } else if (gimbal.pitch.ecd_ref <= PITCH_MIN) {
+    } else if (gimbal.pitch.ecd_ref <= SCAN_PITCH_MIN) {
         scan_up = true;
         scan_scale = next_pitch_scale();
     }
@@ -78,17 +99,19 @@ void sentry_gimbal() {
 }
 
 void sentry_feeder() {
-    // 场下测试：S 挡手动开对辊，S 挡同时作为放行批准
+    const bool is_unfolded = gimbal.fold_state == GimbalFold::UNFOLDED && !is_fold_request();
+
+    // 场下测试：S 挡手动开对辊，S 挡同时作为放行批准；非展开态禁拨盘
     if (is_sentry_test()) {
         feeder.set_exit_speed(vt13.exit_speed);
-        if (vision.is_feed)
+        if (is_unfolded && vision.is_feed)
             feeder.set_feed_rate(vt13.feed_rate);
         else
             feeder.set_feed_rate(0);
     } else {
-        // 比赛：自动开对辊，未在回家途中且视觉许可时拨盘
+        // 比赛：自动开对辊，处于展开态、未在回家途中且视觉许可时拨盘
         feeder.set_exit_speed(vt13.config.exit_speed);
-        if (!is_go_home && vision.is_feed)
+        if (is_unfolded && !is_go_home && vision.is_feed)
             feeder.set_feed_rate(vt13.config.feed_rate);
         else
             feeder.set_feed_rate(0);

@@ -8,12 +8,21 @@ Nav::Nav(const Config& config)
 }
 
 void Nav::set_target(const float x, const float y) {
+    raw_tx.goal_valid = 1;
     raw_tx.x = x;
     raw_tx.y = y;
 }
 
+void Nav::clear_target() {
+    raw_tx.goal_valid = 0;
+}
+
 void Nav::set_yaw_ecd(const float yaw_ecd) {
     raw_tx.yaw = yaw_ecd;
+}
+
+void Nav::set_fold_state(const FoldState fold_state) {
+    raw_tx.fold_state = fold_state;
 }
 
 void Nav::send() {
@@ -26,8 +35,8 @@ void Nav::update() {
     // 断联检测：指令复位，原始帧保留
     if (callback_timer.elapsed() > config.timeout) {
         is_connect = false;
-        is_through_hole = false;
-        vx = vy = yaw = 0;
+        yaw_mode = FREE_SPIN;
+        vx = vy = wr = 0;
         x = y = 0;
     }
 }
@@ -56,10 +65,10 @@ void Nav::callback(const uint8_t* data, const size_t size) {
 
             // 有效帧：保存原始帧并解析
             raw_rx = frame;
-            is_through_hole = raw_rx.is_through_hole;
+            yaw_mode = static_cast<YawMode>(raw_rx.yaw_mode);
             vx = raw_rx.vx;
             vy = raw_rx.vy;
-            yaw = raw_rx.yaw;
+            wr = raw_rx.wr;
             x = raw_rx.x;
             y = raw_rx.y;
             is_connect = true;

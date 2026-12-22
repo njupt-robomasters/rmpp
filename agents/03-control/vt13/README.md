@@ -32,6 +32,7 @@ python -I agents/04-leg/chassis/test_leg_up_control.py
   - 鼠标滚轮调整供料频率：`Config` 的 `feed_rate` 为默认值，滚轮在 `[feed_rate_min, feed_rate_max]` 内按 `feed_rate_step` 增减，默认 5~15 件/秒、步进 5；UI 供料频率数值和 PIECES 弧显示该值
   - 供料条件统一按 `vt13.is_vision`（photo 或右键）要求视觉放行许可；原来遥控器供料只看 photo、鼠标供料只看右键
   - pitch 摇杆与鼠标方向按 Classic 云台约定（抬头为负），与原 sentry 方向相反
+  - `jelly_sentry` 专用按键（在 `app.hpp` `update_sentry_mode()` 每拍更新一次）：N/S 挡下 `pause` 按下沿切换哨兵测试模式（失能/断联清除）；N/S 挡下 `fn` 按下沿切换折叠/抬头（人工模式和哨兵导航断联时生效，哨兵导航在线时仅服从 `TUNNEL_DUCK`、`fn` 无效且断联保持前值）；C 挡 `fn + photo` 标定大 yaw 零点不变；键盘折叠键暂未绑定（候选 G/V）
 - leg_up：新增键鼠操控（WASD 中仅 W/S 生效、Shift/Ctrl 旋转、鼠标云台、左键供料）；键盘加速度 2 m/s²、减速度 4 m/s²、角加减速度 720 °/s² 为暂定值
 
 ## 上车核对

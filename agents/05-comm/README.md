@@ -20,7 +20,7 @@
 ## 文档
 
 - `minipc.md`：通道、帧结构、断联与坐标链路
-- 根 `docs/minipc_protocol.md`：发给上位机的对接文档
+- `lib/minipc/protocol.md`：发给上位机的对接文档
 
 ## 待办
 

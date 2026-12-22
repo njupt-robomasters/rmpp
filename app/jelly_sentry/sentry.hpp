@@ -22,11 +22,11 @@ inline constexpr float SCAN_YAW_SPEED = 180 * deg_s, SCAN_PITCH_SPEED = 60 * deg
 // 锁定：视觉有效距离，m；脱锁时间，s
 inline constexpr float LOCK_DISTANCE = 10, LOCK_TIMEOUT = 500 * ms;
 
-// 底盘：按血量更新导航目标，雷达系速度叠加遥控平移；小陀螺默认 SPIN_SPEED，受击后提速
+// 底盘：按血量更新导航目标，雷达系速度转换到云台系；在线按 yaw_mode 控制小陀螺或跟随 nav.wr，洞内/非展开态（含 FAULT）断联停转，其余断联原地小陀螺
 void sentry_chassis();
 
-// 云台：测试模式人工输入接管；不在回家途中时锁定目标，否则扫描
+// 云台：非展开或折叠请求期间屏蔽锁定与扫描并保持朝向；展开态下不在回家途中时锁定目标，否则扫描
 void sentry_gimbal();
 
-// 供料机构：比赛自动开对辊并放行，场下测试需手动 S 挡开轮并作为放行批准
+// 供料机构：比赛自动开对辊并放行，场下测试需手动 S 挡开轮并作为放行批准；非展开或回家期间禁拨盘
 void sentry_feeder();

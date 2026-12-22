@@ -12,8 +12,11 @@
 
 ### pitch1 折叠/展开
 
-- 当前 pitch1 固定失能并发送失能帧；后续启用时再定目标角、编码器零点和动作流程，见 `agents/05-comm/minipc.md` 与 `05-comm/minipc_protocol/README.md`
-- 导航上行目标坐标、pitch1 折叠时序接入前先确认与上位机的坐标约定
+- 上车前实测：`pitch1` 零点、方向、折叠位、展开位、干涉临界角，`yaw2` 最右收纳位与走线软限位，`pitch2` 折叠到位编码器角 `pitch2_fold_ecd`
+- PID 整定：`pitch1` 位置/速度环、`pitch2` IMU 双环及 `pitch2` 折叠到位态编码器串级环三组 PID 当前全填 0 占位，**整定前上车会导致 pitch1/pitch2 无力**
+- 适配遗留：`app/steer_sentry/chassis.cpp` 仍引用已删除的 `nav.is_through_hole`（目前编不过），后续单独适配
+- 旧回归失效：`agents/06-sentry/gimbal_imu`、`yaw_window`、`yaw_gyro`、`yaw_pid`、`upstream` 基于旧 pitch2 编码器环和旧 Config，已失效待处理
+- 键盘折叠键暂不绑定，候选 G/V，待键鼠操控需求明确后再定
 
 ### 轮腿控制目标
 

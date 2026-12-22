@@ -55,7 +55,7 @@
 
 | 项目 | 对方改动 | 本机处理 |
 | --- | --- | --- |
-| 导航速度坐标 | 底盘把大 yaw 雷达系速度按 `-gimbal.yaw2.measure` 转到云台头部系 | 采纳，与本机 `docs/minipc_protocol.md` 和 `steer_sentry` 一致 |
+| 导航速度坐标 | 底盘把大 yaw 雷达系速度按 `-gimbal.yaw2.measure` 转到云台头部系 | 采纳，与本机 `lib/minipc/protocol.md` 和 `steer_sentry` 一致 |
 | 过洞小陀螺 | 过洞 0 旋转输入改为 0，删除 `WR_MIN` | 采纳，两种过洞状态都不自动旋转 |
 | 云台自主扫描 | 恢复 yaw 180°/s、pitch 60°/s 往返，端点改用 pitch2 编码器角 | 采纳 |
 | pitch 软限位 | `GimbalFold` 的 `pitch_min/max` 由 −22°/25° 改为 −0.1/0.314 rad | 采纳，`PITCH_MIN`/`PITCH_MAX` 移到 `gimbal.hpp` |
@@ -86,7 +86,7 @@
 | 姿态传感器加热 | 原折叠哨兵把目标温度设为 0 ℃，对方设为 50 ℃；本地 leg 上下板均使用 `Imu::Config` 的默认温控 | 参考 leg，折叠哨兵去掉目标温度覆盖，共用默认的 45 ℃ 和温控 PID |
 | 机构参数和控制 | 对方还有云台识别和供料机构改动，其配置针对实测样机 | 保留本地实现 |
 
-24 字节协议与坐标方向：`steer_sentry` 上位机按雷达系发速度，`jelly_sentry` 上位机按云台头部系发速度，两者均由上位机按各自约定填写 `vx`/`vy`；`docs/minipc_protocol.md` 已分别说明。
+24 字节协议与坐标方向：`steer_sentry` 上位机按雷达系发速度，`jelly_sentry` 上位机按云台头部系发速度，两者均由上位机按各自约定填写 `vx`/`vy`；`lib/minipc/protocol.md` 已分别说明。
 
 11 月 25 日验证：`gimbal.hpp` 通过格式检查。`chassis.cpp` 通过 ARM GCC `-Werror` 对象编译。145 项底盘主机测试覆盖断线时摇杆右移、松杆停车、方向反馈丢失停车、重连后速度重新叠加，以及方向与转速约定，均通过。实际升温曲线尚未上板测量。
 
