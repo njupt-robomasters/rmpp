@@ -21,10 +21,6 @@ void chassis_loop() {
         }
     }
 
-    // 折叠故障：强制停底盘，待电机重连或故障冷却后自恢复
-    if (gimbal.fold_state == GimbalFold::FAULT)
-        chassis.set_speed(0, 0, 0);
-
     // 超级电容
     super_cap.set_enable(vt13.is_enable);
     super_cap.set_boost_enable(vt13.is_enable);

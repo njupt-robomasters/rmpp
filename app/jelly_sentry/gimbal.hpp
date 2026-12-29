@@ -29,7 +29,7 @@ inline DM4310 yaw1({
     .is_invert = true,
 });
 
-// 小 yaw：脉塔 RMD-L-7025，CAN3
+// 小 yaw：脉塔 RMD-L-7025，CAN2
 inline Pid::Config yaw2_speed_pid_config = {
     .kp = 5.0f,
     .ki = 0.3f,
@@ -41,11 +41,11 @@ inline Pid::Config yaw2_angle_pid_config = {
     .max_out = 720 * deg_s,
 };
 inline RMDL7025 yaw2({
-    .can = Can(3),
+    .can = Can(2),
     .tx_id = 0x141,
     .rx_id = 0x241,
     .is_invert = false,
-    .offset = 3.192f,
+    .offset = 3.20f,
 });
 
 // pitch1：折叠关节，DM4310，CAN2；PID 参数暂填 0，上车后整定
@@ -62,10 +62,10 @@ inline Pid::Config pitch1_angle_pid_config = {
 };
 inline DM4310 pitch1({
     .can = Can(2),
-    .tx_id = 0x10,
-    .rx_id = 0x20,
+    .tx_id = 0x0A,
+    .rx_id = 0x02,
     .is_invert = false,
-    .offset = 0 * deg,
+    .offset = -2.681f,
 });
 
 // pitch2：俯仰轴，DM4310，CAN2；IMU 双环，参数待整定
@@ -96,8 +96,8 @@ inline Pid::Config pitch2_fold_angle_pid_config = {
 };
 inline DM4310 pitch2({
     .can = Can(2),
-    .tx_id = 0x11,
-    .rx_id = 0x21,
+    .tx_id = 0x0B,
+    .rx_id = 0x03,
     .is_invert = false,
     .offset = -61.3f * deg,
 });

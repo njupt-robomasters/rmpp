@@ -17,6 +17,7 @@ target_include_directories(rmpp_lib PUBLIC
 )
 target_compile_options(rmpp_lib PRIVATE
         -Wno-packed-bitfield-compat # 屏蔽 packed 位域的新旧 GCC 布局兼容性提示
+        -femit-struct-debug-detailed=ord:any,gen:base # 抑制 Eigen 表达式模板在库实现中生成巨量 DWARF，保留普通类完整调试信息
 )
 
 # lib 依赖 Eigen

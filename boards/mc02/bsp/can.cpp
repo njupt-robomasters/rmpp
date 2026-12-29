@@ -49,6 +49,34 @@ static CanContext* find(const FDCAN_HandleTypeDef* hfdcan) {
 
 void can_init() {
     for (const auto& context : contexts) {
+        // CubeMX 分配了标准/扩展滤波器槽位，显式禁用避免未初始化 Message RAM 静默丢帧
+        for (uint32_t i = 0; i < context.hfdcan->Init.StdFiltersNbr; i++) {
+            FDCAN_FilterTypeDef filter{
+                .IdType = FDCAN_STANDARD_ID,
+                .FilterIndex = i,
+                .FilterType = FDCAN_FILTER_MASK,
+                .FilterConfig = FDCAN_FILTER_DISABLE,
+                .FilterID1 = 0,
+                .FilterID2 = 0,
+                .RxBufferIndex = 0,
+                .IsCalibrationMsg = 0,
+            };
+            HAL_FDCAN_ConfigFilter(context.hfdcan, &filter);
+        }
+        for (uint32_t i = 0; i < context.hfdcan->Init.ExtFiltersNbr; i++) {
+            FDCAN_FilterTypeDef filter{
+                .IdType = FDCAN_EXTENDED_ID,
+                .FilterIndex = i,
+                .FilterType = FDCAN_FILTER_MASK,
+                .FilterConfig = FDCAN_FILTER_DISABLE,
+                .FilterID1 = 0,
+                .FilterID2 = 0,
+                .RxBufferIndex = 0,
+                .IsCalibrationMsg = 0,
+            };
+            HAL_FDCAN_ConfigFilter(context.hfdcan, &filter);
+        }
+
         HAL_FDCAN_ConfigGlobalFilter(context.hfdcan, FDCAN_ACCEPT_IN_RX_FIFO0, FDCAN_ACCEPT_IN_RX_FIFO0,
                                      FDCAN_FILTER_REMOTE, FDCAN_FILTER_REMOTE);
         HAL_FDCAN_ActivateNotification(context.hfdcan, FDCAN_IT_RX_FIFO0_NEW_MESSAGE | FDCAN_IT_BUS_OFF, 0);

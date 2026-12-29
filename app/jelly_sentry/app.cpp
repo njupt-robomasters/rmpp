@@ -30,18 +30,17 @@ static void send() {
         super_cap.send();
 
     // CAN2
-    pitch1.send();         // pitch1 1000 Hz
-    pitch2.send();         // pitch2 1000 Hz
-    if (send_cnt % 2 == 0) // feed 500 Hz
+    pitch2.send();           // pitch2 1000 Hz
+    if (send_cnt % 2 == 0) { // feed、小yaw 500 Hz
         feed.send();
+        yaw2.send();
+    }
+    if (send_cnt % 4 == 0) // pitch1 250 Hz
+        pitch1.send();
     if (send_cnt % 10 == 0) { // 对辊 100 Hz
         roll1.send();
         roll2.send();
     }
-
-    // CAN3
-    if (send_cnt % 2 == 0) // 小yaw 500 Hz
-        yaw2.send();
 
     // CDC：视觉 250 Hz（CDC1），导航 200 Hz（CDC2）
     if (send_cnt % 4 == 0)

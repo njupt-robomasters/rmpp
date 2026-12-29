@@ -129,7 +129,7 @@ target_link_libraries(${CMAKE_PROJECT_NAME}
 
 根配置在创建任何目标前统一设置 C11、C++23，启用 `STANDARD_REQUIRED` 和 GNU 扩展。子目录继承这些默认值，不再重复给 `rmpp_lib` 设置 `target_compile_features`；目标仍可显式覆盖标准
 
-`-Wno-packed-bitfield-compat` 通过 `target_compile_options(rmpp_lib PRIVATE ...)` 仅作用于公共库源码，不传给 app、BSP、HAL 或 USB。它屏蔽某些 packed 位域相对旧 GCC 的布局兼容性提示，不改变结构体布局
+`-Wno-packed-bitfield-compat` 和 `-femit-struct-debug-detailed=ord:any,gen:base` 通过 `target_compile_options(rmpp_lib PRIVATE ...)` 仅作用于公共库源码，不传给 app、BSP、HAL 或 USB。前者屏蔽某些 packed 位域相对旧 GCC 的布局兼容性提示，不改变结构体布局；后者抑制 Eigen 表达式模板在库实现中生成巨量模板结构体 DWARF（避免 ELF 调试段膨胀至 ~30 MB 导致 EmberProbe 的 WASM DWARF 解析器内存耗尽报 `DWARF_PARSE_FAILED: unreachable`），同时保留全部普通类及 `app/` 中用到的 Eigen 类型完整成员布局
 
 ```mermaid
 flowchart LR

@@ -26,6 +26,12 @@ void sentry_chassis() {
     else
         nav.set_target(CENTER_X, CENTER_Y);
 
+    // 折叠故障：自主导航模式下强制停底盘，待电机重连或故障冷却后自恢复
+    if (gimbal.fold_state == GimbalFold::FAULT) {
+        chassis.set_speed(0, 0, 0);
+        return;
+    }
+
     // 平移：雷达系按负小 yaw 角转到云台头部系
     const auto [nav_vx, nav_vy] = rotate(nav_state.vx, nav_state.vy, -gimbal.yaw2.measure);
 

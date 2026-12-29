@@ -169,7 +169,32 @@ int main() {
     minipc_loop();
     nav.send();
     CHECK(cdc_tx[2].size() == 17 && cdc_tx[2][1] == 1 && cdc_tx[2][2] == Nav::FOLDED);
+
+    // 故障停底盘仅作用于自主导航模式：自主模式强制停底盘，人工模式不锁死，两种模式均上报 FAULT
+    gimbal.fold_state = GimbalFold::FAULT;
+    command(1.2f, -0.6f, 1.5f, Nav::NAV_WR);
+    CHECK(is_sentry_active());
+    near(chassis.vx, 0);
+    near(chassis.vy, 0);
+    near(chassis.wr_input, 0);
+    nav.send();
+    CHECK(cdc_tx[2].size() == 17 && cdc_tx[2][2] == Nav::FAULT);
+
+    referee.game_status.game_progress = Referee::NOT_STARTED;
+    vt13.vx = 1;
+    vt13.vy = 0;
+    vt13.wr = 30 * rpm;
+    run();
+    CHECK(!is_sentry_active());
+    near(chassis.vx, 1);
+    near(chassis.vy, 0);
+    near(chassis.wr_input, 30 * rpm);
+    nav.send();
+    CHECK(cdc_tx[2].size() == 17 && cdc_tx[2][2] == Nav::FAULT);
+    vt13.vx = 0;
+    vt13.wr = 0;
     gimbal.fold_state = GimbalFold::UNFOLDED;
+    referee.game_status.game_progress = Referee::GAMING;
 
     // 全部比赛阶段 C 挡优先失能，N 挡使能
     for (const int progress : {Referee::NOT_STARTED, Referee::REFEREE_SELF_CHECK, Referee::COUNTDOWN_5SEC, Referee::GAMING}) {
