@@ -6,10 +6,12 @@
 #include "gimbal.hpp"
 #include "melody/music/c5d5g5.hpp"
 #include "minipc.hpp"
+#include <cmath>
 
 static void setup() {
     // 大 yaw 零位从 KvStore 读取，未标定时为 0；标定方法见 gimbal.cpp 组合键
-    yaw1.config.offset = kv_store.read("yaw_offset");
+    const float offset = kv_store.read("yaw_offset");
+    yaw1.config.offset = std::isfinite(offset) ? offset : 0.0f;
     melody.play(C5D5G5);
     ui.init(referee_sender);
 }

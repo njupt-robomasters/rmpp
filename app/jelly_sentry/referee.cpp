@@ -47,10 +47,17 @@ void referee_loop() {
     last_f = vt13.key.f;
 
     // 受击方向：仅统计装甲受弹丸攻击；装甲 ID 0~3 依次位于底盘前方逆时针 0°、90°、180°、270°
-    if (referee.hurt_sequence != last_hurt_sequence) {
-        last_hurt_sequence = referee.hurt_sequence;
-        const auto [armor_id, HP_deduction_reason] = referee.hurt_data;
-        if (HP_deduction_reason == 0 && armor_id <= 3) {
+    uint32_t hurt_seq = 0;
+    uint8_t armor_id = 0, hp_reason = 0;
+    {
+        const IrqLock lock;
+        hurt_seq = referee.hurt_sequence;
+        armor_id = referee.hurt_data.armor_id;
+        hp_reason = referee.hurt_data.HP_deduction_reason;
+    }
+    if (hurt_seq != last_hurt_sequence) {
+        last_hurt_sequence = hurt_seq;
+        if (hp_reason == 0 && armor_id <= 3) {
             hurt_dir = armor_id * 90 * deg + gimbal.yaw.imu_minus_ecd;
             hurt_timer.restart();
             has_hurt = true;

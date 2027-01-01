@@ -1,5 +1,6 @@
 #include "gimbal.hpp"
 #include "app.hpp"
+#include "bsp/irq_lock.hpp"
 #include "melody/music/g5g5g5.hpp"
 #include "minipc.hpp"
 #include "sentry.hpp"
@@ -12,9 +13,11 @@ void gimbal_loop() {
 
     // yaw 零点校准：C 挡按住 fn 和 photo，按下沿触发；更新 offset 后写入 KvStore
     const bool calib = vt13.rc.mode == VT13::C && vt13.rc.fn && vt13.rc.photo;
-    if (calib && !last_calib) {
-        if (yaw1.is_connect)
-            yaw1.config.offset += (yaw1.config.is_invert ? -yaw1.angle_multi : yaw1.angle_multi) * yaw1.config.reduction;
+    if (calib && !last_calib && yaw1.is_connect) {
+        {
+            const IrqLock lock;
+            yaw1.config.offset = Angle(yaw1.config.offset + (yaw1.config.is_invert ? -yaw1.angle : yaw1.angle) * yaw1.config.reduction);
+        }
         kv_store.write("yaw_offset", yaw1.config.offset);
         melody.play(G5G5G5);
     }

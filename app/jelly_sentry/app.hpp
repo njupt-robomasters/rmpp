@@ -30,7 +30,8 @@ inline VT13 vt13({
 });
 
 // 测试与折叠模式状态，每拍由 update_sentry_mode() 更新，各模块只读查询
-inline struct {
+// 必须使用具名结构体，避免匿名结构体导致各编译单元产生独立的内部链接副本
+struct SentryMode {
     bool is_test = false;           // 哨兵测试模式：N/S 挡 pause 按下沿切换，失能或断联清除
     bool is_fold = false;           // 折叠请求：哨兵且导航在线听 TUNNEL_DUCK，其余由 N/S 挡 fn 按下沿切换
     bool is_tunnel_offline = false; // 洞内/折叠态发生导航断联时锁存，保持折叠且原地停转
@@ -38,7 +39,9 @@ inline struct {
     bool last_nav_duck = false;
     bool last_pause = false;
     bool last_fn = false;
-} sentry_mode;
+};
+
+inline SentryMode sentry_mode;
 
 // 执行哨兵策略：场下测试模式，或裁判识别为哨兵（红 7、蓝 107）的正赛；比赛断联由 VT13 保持挡位
 inline bool is_sentry_active() {

@@ -7,8 +7,8 @@ RMDL7025::RMDL7025(const Config& config)
 }
 
 void RMDL7025::send() {
-    // 奇数次读取单圈角度
-    if (send_count++ % 2 != 0) {
+    // 首拍先读单圈角度（偶数次），避免首帧 0xA1 到达时角度尚未初始化
+    if (send_count++ % 2 == 0) {
         config.can.send({.id = config.tx_id, .size = 8, .data = {0x94}});
         return;
     }

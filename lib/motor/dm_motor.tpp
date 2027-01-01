@@ -1,6 +1,7 @@
 #pragma once
 
 #include <algorithm>
+#include <cmath>
 
 template <float PMAX, float VMAX, float TMAX>
 DmMotor<PMAX, VMAX, TMAX>::DmMotor(const Config& config, const float max_current, const float max_torque, const float reduction)
@@ -20,13 +21,21 @@ void DmMotor<PMAX, VMAX, TMAX>::send() {
         return;
     }
 
+    if (!is_connect) {
+        err_code = NONE;
+        if (enable_timer.elapsed() >= 1.0f / ENABLE_FREQUENCY) {
+            enable_timer.restart();
+            send_enable();
+        }
+        return;
+    }
+
     if (err_code != NONE && err_code != ENABLED) {
         send_clear_err();
         return;
     }
 
-    if (enable_timer.elapsed() >= 1.0f / ENABLE_FREQUENCY) {
-        enable_timer.restart();
+    if (err_code == NONE) {
         send_enable();
         return;
     }
@@ -36,7 +45,7 @@ void DmMotor<PMAX, VMAX, TMAX>::send() {
 
 template <float PMAX, float VMAX, float TMAX>
 void DmMotor<PMAX, VMAX, TMAX>::can_callback(const CanFrame& frame) {
-    if (frame.id != config.rx_id || frame.size != 8 || (frame.data[0] & 0x0f) != (config.tx_id & 0x0f))
+    if (frame.is_extend || frame.is_remote || frame.id != config.rx_id || frame.size != 8 || (frame.data[0] & 0x0f) != (config.tx_id & 0x0f))
         return;
 
     const auto* data = frame.data;
@@ -86,5 +95,6 @@ void DmMotor<PMAX, VMAX, TMAX>::send_mit() const {
 
 template <float PMAX, float VMAX, float TMAX>
 uint16_t DmMotor<PMAX, VMAX, TMAX>::encode(const float value, const float maximum, const unsigned bits) {
-    return static_cast<uint16_t>((std::clamp(value, -maximum, maximum) + maximum) * ((1u << bits) - 1) / (2 * maximum));
+    const float safe = std::isfinite(value) ? value : 0.0f;
+    return static_cast<uint16_t>((std::clamp(safe, -maximum, maximum) + maximum) * ((1u << bits) - 1) / (2 * maximum) + 0.5f);
 }
