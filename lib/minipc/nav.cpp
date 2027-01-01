@@ -1,4 +1,5 @@
 #include "nav.hpp"
+#include "bsp/irq_lock.hpp"
 #include "crc16_modbus.hpp"
 #include <cstddef>
 
@@ -32,7 +33,8 @@ void Nav::send() {
 }
 
 void Nav::update() {
-    // 断联检测：指令复位，原始帧保留
+    // 断联检测：加锁避免与 USB 接收中断竞争，指令复位，原始帧保留
+    const IrqLock lock;
     if (callback_timer.elapsed() > config.timeout) {
         is_connect = false;
         yaw_mode = FREE_SPIN;

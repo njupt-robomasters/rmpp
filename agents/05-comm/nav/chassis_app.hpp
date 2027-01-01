@@ -135,6 +135,7 @@ inline VT13 vt13;
 
 inline struct {
     bool is_connect = true;
+    float angle = 0;
     float angle_multi = 0;
 
     struct {

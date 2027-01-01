@@ -35,6 +35,8 @@ void GimbalFold::set_yaw_window(const bool is_yaw_window) {
 }
 
 void GimbalFold::turn_yaw(const float delta) {
+    if (!is_enable || fold_phase == PHASE_FAULT)
+        return;
     yaw.ref += delta;
 }
 
@@ -79,20 +81,27 @@ void GimbalFold::update(const Quaternionf& q, const Vector3f& gyro) {
     const float p1_meas = float(pitch1.measure);
     const bool above_clear = p1_dir * (p1_meas - config.pitch1_clear) > 0;
 
+    const float pitch1_fold_clamped = std::clamp(config.pitch1_fold, config.pitch1_min, config.pitch1_max);
+    const float pitch1_unfold_clamped = std::clamp(config.pitch1_unfold, config.pitch1_min, config.pitch1_max);
+
     if (!is_enable) {
-        // 失能重置首周期分类标志；四电机在线时仅按 pitch1 实测角上报已展开或已折叠，任一离线报故障
+        // 失能重置首周期分类标志；同步内部阶段避免残留 FOLDED 状态覆盖 pitch.ecd_ref
+        fold_phase = !all_online ? PHASE_FAULT : (above_clear ? PHASE_UNFOLDED : PHASE_FOLDED);
         is_fold_ready = false;
         is_retreat = false;
         fold_stable_timer.restart();
         phase_timer.restart();
         fold_state = !all_online ? FAULT : (above_clear ? UNFOLDED : FOLDED);
     } else if (!can_fold) {
-        // 使能后四云台电机任一离线进入故障保持，清 is_fold_ready 以便重连后按 pitch1 自动恢复
+        // 使能后四云台电机任一离线进入故障保持：仅在进入瞬间锁存参考角，避免在线轴每拍跟随下垂
+        if (fold_phase != PHASE_FAULT) {
+            pitch1.ref = pitch1.measure;
+            yaw2.ref = yaw2.measure;
+            yaw.ref = yaw1.world_measure + yaw2.ref;
+        }
         fold_phase = PHASE_FAULT;
         is_fold_ready = false;
         is_retreat = false;
-        pitch1.ref = pitch1.measure;
-        yaw2.ref = yaw2.measure;
         fold_stable_timer.restart();
         phase_timer.restart();
         fold_state = FAULT;
@@ -102,6 +111,7 @@ void GimbalFold::update(const Quaternionf& q, const Vector3f& gyro) {
             fold_phase = above_clear ? PHASE_UNFOLDED : PHASE_FOLDED;
             pitch1.ref = pitch1.measure;
             yaw2.ref = yaw2.measure;
+            yaw.ref = yaw1.world_measure + yaw2.ref;
             is_retreat = false;
             fold_stable_timer.restart();
             phase_timer.restart();
@@ -129,7 +139,7 @@ void GimbalFold::update(const Quaternionf& q, const Vector3f& gyro) {
             } else if (fold_phase == FOLD_P1) {
                 if (!fold_request) {
                     next_phase = UNFOLD_P1;
-                } else if (std::fabs(float(Angle(pitch1.measure - config.pitch1_fold))) <= config.pitch1_tol) {
+                } else if (std::fabs(float(Angle(pitch1.measure - pitch1_fold_clamped))) <= config.pitch1_tol) {
                     if (fold_stable_timer.elapsed() >= config.fold_stable_time)
                         next_phase = PHASE_FOLDED;
                 } else {
@@ -149,7 +159,8 @@ void GimbalFold::update(const Quaternionf& q, const Vector3f& gyro) {
                 } else if (p1_dir * (p1_meas - config.pitch1_clear) < 0) {
                     next_phase = UNFOLD_P1;
                     yaw2.ref = yaw2.measure;
-                } else if (std::fabs(float(Angle(pitch1.measure - config.pitch1_unfold))) <= config.pitch1_tol &&
+                    yaw.ref = yaw1.world_measure + yaw2.ref;
+                } else if (std::fabs(float(Angle(pitch1.measure - pitch1_unfold_clamped))) <= config.pitch1_tol &&
                            std::fabs(float(yaw2.measure)) <= config.yaw2_tol) {
                     if (fold_stable_timer.elapsed() >= config.fold_stable_time)
                         next_phase = PHASE_UNFOLDED;
@@ -183,6 +194,7 @@ void GimbalFold::update(const Quaternionf& q, const Vector3f& gyro) {
                     }
                     pitch1.ref = pitch1.measure;
                     yaw2.ref = yaw2.measure;
+                    yaw.ref = yaw1.world_measure + yaw2.ref;
                     fold_stable_timer.restart();
                     phase_timer.restart();
                 }
@@ -213,6 +225,7 @@ void GimbalFold::update(const Quaternionf& q, const Vector3f& gyro) {
         pitch1.ref = ramp(pitch1.ref, target, config.pitch1_speed * dt);
         pitch1.speed_ref = pitch1_position_pid.calculate(dt, Angle(pitch1.ref - pitch1.measure));
         motor.pitch1.set_output(pitch1_speed_pid.calculate(dt, pitch1.speed_ref - pitch1.speed_measure));
+        pitch1_speed_pid.track(motor.pitch1.torque_ref);
     } else {
         pitch1_position_pid.clear();
         pitch1_speed_pid.clear();
@@ -326,7 +339,8 @@ void GimbalFold::update(const Quaternionf& q, const Vector3f& gyro) {
 
         if (is_yaw_loop) {
             float yaw2_target = float(yaw2.ref);
-            if (fold_phase == FOLD_YAW2 || fold_phase == FOLD_P1 || fold_phase == PHASE_FOLDED || fold_phase == UNFOLD_P1)
+            // UNFOLD_P1 保持当前 yaw2.ref（正常展开为 yaw2_tuck，从 UNFOLD_YAW2 退回时原位锁住，避免在干涉区内转动小 yaw）
+            if (fold_phase == FOLD_YAW2 || fold_phase == FOLD_P1 || fold_phase == PHASE_FOLDED)
                 yaw2_target = config.yaw2_tuck;
             else if (fold_phase == UNFOLD_YAW2)
                 yaw2_target = 0.0f;
@@ -357,12 +371,13 @@ void GimbalFold::update(const Quaternionf& q, const Vector3f& gyro) {
         yaw1.speed_ref = yaw1_angle_pid.calculate(dt, yaw1_err) + yaw1_speed_ff;
         yaw1.speed_measure = yaw.speed_measure - motor.yaw2.speed;
         motor.yaw1.set_output(yaw1_speed_pid.calculate(dt, yaw1.speed_ref - yaw1.speed_measure));
+        yaw1_speed_pid.track(motor.yaw1.torque_ref);
     } else {
         motor.yaw1.set_output(0);
     }
 
     // pitch2：折叠到位态直接以独立编码器串级 PID 闭 pitch2_fold_ecd（无斜坡、无限位、不受 IMU 影响）；
-    // 战斗态保留 [pitch_min, pitch_max] 编码器软限位；过渡/故障态走 IMU 双环斜坡回世界 0°（无限位）
+    // 战斗态保留 [pitch_min, pitch_max] 编码器软限位；过渡态走 IMU 双环斜坡回世界 0°，故障态保持当前俯仰
     if (is_folded) {
         pitch_angle_pid.clear();
         pitch_speed_pid.clear();
@@ -370,6 +385,7 @@ void GimbalFold::update(const Quaternionf& q, const Vector3f& gyro) {
         if (is_pitch_loop) {
             pitch.speed_ref = pitch2_fold_angle_pid.calculate(dt, Angle(pitch.ecd_ref - pitch.ecd_measure));
             motor.pitch2.set_output(pitch2_fold_speed_pid.calculate(dt, pitch.speed_ref - pitch.speed_measure));
+            pitch2_fold_speed_pid.track(motor.pitch2.torque_ref);
         } else {
             motor.pitch2.set_output(0);
         }
@@ -377,22 +393,26 @@ void GimbalFold::update(const Quaternionf& q, const Vector3f& gyro) {
     } else {
         pitch2_fold_angle_pid.clear();
         pitch2_fold_speed_pid.clear();
-        bool is_pitch2_limit = false;
+        bool is_pitch2_outward_limit = false;
         if (is_combat) {
             pitch.ecd_ref = pitch.ref - pitch.imu_minus_ecd;
-            const float clamped_ecd = std::clamp(float(pitch.ecd_ref), config.pitch_min, config.pitch_max);
-            is_pitch2_limit = clamped_ecd != float(pitch.ecd_ref);
+            const float raw_ecd_ref = float(pitch.ecd_ref);
+            const float clamped_ecd = std::clamp(raw_ecd_ref, config.pitch_min, config.pitch_max);
+            is_pitch2_outward_limit = (raw_ecd_ref <= config.pitch_min && pitch_speed < 0) ||
+                                      (raw_ecd_ref >= config.pitch_max && pitch_speed > 0);
             pitch.ecd_ref = clamped_ecd;
             // 先回写限位后的世界目标，确保外环误差与下一周期扫描端点均已限幅
             pitch.ref = pitch.ecd_ref + pitch.imu_minus_ecd;
-        } else {
+        } else if (fold_phase != PHASE_FAULT) {
             pitch.ref = ramp(pitch.ref, 0.0f, config.pitch_level_speed * dt);
+            pitch.ecd_ref = pitch.ref - pitch.imu_minus_ecd;
+        } else {
             pitch.ecd_ref = pitch.ref - pitch.imu_minus_ecd;
         }
 
         if (is_pitch_loop) {
             const float err = plan_angle_error(Angle(pitch.ref - pitch.measure), config.pitch_angle_pid_config, config.pitch_max_accel);
-            const float speed_ff = (is_combat && !is_pitch2_limit) ? pitch_speed : 0;
+            const float speed_ff = (is_combat && !is_pitch2_outward_limit) ? pitch_speed : 0;
             pitch.speed_ref = pitch_angle_pid.calculate(dt, err) + speed_ff;
             float output = pitch_speed_pid.calculate(dt, pitch.speed_ref - pitch.speed_measure);
             if (is_combat &&
@@ -401,7 +421,9 @@ void GimbalFold::update(const Quaternionf& q, const Vector3f& gyro) {
                 output = 0;
                 pitch_speed_pid.track(output);
             }
-            motor.pitch2.set_output(output + gravity_output(config.pitch2_gravity, pitch.measure));
+            const float gravity = gravity_output(config.pitch2_gravity, pitch.measure);
+            motor.pitch2.set_output(output + gravity);
+            pitch_speed_pid.track(motor.pitch2.torque_ref - gravity);
         } else {
             motor.pitch2.set_output(0);
         }
