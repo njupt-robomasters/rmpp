@@ -83,6 +83,7 @@ void GimbalFold::update(const Quaternionf& q, const Vector3f& gyro) {
 
     const float pitch1_fold_clamped = std::clamp(config.pitch1_fold, config.pitch1_min, config.pitch1_max);
     const float pitch1_unfold_clamped = std::clamp(config.pitch1_unfold, config.pitch1_min, config.pitch1_max);
+    bool is_fold_reclassified = false;
 
     if (!is_enable) {
         // 失能重置首周期分类标志；同步内部阶段避免残留 FOLDED 状态覆盖 pitch.ecd_ref
@@ -116,6 +117,7 @@ void GimbalFold::update(const Quaternionf& q, const Vector3f& gyro) {
             fold_stable_timer.restart();
             phase_timer.restart();
             is_fold_ready = true;
+            is_fold_reclassified = true;
         } else {
             // 回退至安全稳态并冷却满 fold_fault_cooldown 后才解除锁存，期间忽略外部请求
             const bool is_steady = fold_phase == PHASE_UNFOLDED || fold_phase == PHASE_FOLDED;
@@ -158,8 +160,8 @@ void GimbalFold::update(const Quaternionf& q, const Vector3f& gyro) {
                     next_phase = FOLD_YAW2;
                 } else if (p1_dir * (p1_meas - config.pitch1_clear) < 0) {
                     next_phase = UNFOLD_P1;
+                    yaw.ref += Angle(yaw2.measure - yaw2.ref);
                     yaw2.ref = yaw2.measure;
-                    yaw.ref = yaw1.world_measure + yaw2.ref;
                 } else if (std::fabs(float(Angle(pitch1.measure - pitch1_unfold_clamped))) <= config.pitch1_tol &&
                            std::fabs(float(yaw2.measure)) <= config.yaw2_tol) {
                     if (fold_stable_timer.elapsed() >= config.fold_stable_time)
@@ -188,13 +190,15 @@ void GimbalFold::update(const Quaternionf& q, const Vector3f& gyro) {
                             fold_phase = UNFOLD_P1;
                         else
                             fold_phase = FOLD_P1;
+                        yaw.ref += Angle(yaw2.measure - yaw2.ref);
+                        yaw2.ref = yaw2.measure;
                     } else {
                         fold_phase = PHASE_FAULT;
                         is_retreat = false;
+                        yaw2.ref = yaw2.measure;
+                        yaw.ref = yaw1.world_measure + yaw2.ref;
                     }
                     pitch1.ref = pitch1.measure;
-                    yaw2.ref = yaw2.measure;
-                    yaw.ref = yaw1.world_measure + yaw2.ref;
                     fold_stable_timer.restart();
                     phase_timer.restart();
                 }
@@ -241,10 +245,15 @@ void GimbalFold::update(const Quaternionf& q, const Vector3f& gyro) {
         yaw2_angle_pid.clear();
         yaw2_speed_pid.clear();
         if (!is_combat) {
-            yaw2.ref = yaw2.measure;
-            yaw.ref = yaw1.world_measure + yaw2.ref;
+            // 故障或重分类分支已按实测角同步；正常切入折叠时沿用大轴原世界目标，避免锁存瞬态偏差
+            if (fold_phase != PHASE_FAULT && !is_fold_reclassified) {
+                const Angle yaw1_target = is_yaw_window_ready ? yaw1_world_ref : yaw.ref;
+                yaw2.ref = yaw2.measure;
+                yaw.ref = yaw1_target + yaw2.ref;
+            }
         } else {
-            yaw.ref = yaw.measure;
+            // 展开回战斗态保留折叠期间维持的大轴世界目标，避免把小轴制动踢偏与超调永久锁进 yaw.ref
+            yaw.ref = Angle(yaw.ref - yaw2.ref);
             pitch.ref = pitch.measure;
         }
         is_combat_ready = is_combat;
