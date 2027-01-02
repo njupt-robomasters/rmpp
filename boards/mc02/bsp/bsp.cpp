@@ -10,6 +10,7 @@ extern void imu_init();
 
 // 由 main.c USER CODE 2 在 CubeMX 外设初始化后调用
 extern "C" void bsp_init() {
+    HAL_DBGMCU_EnableDBGSleepMode();
     timer_init();
     can_init();
     uart_init();

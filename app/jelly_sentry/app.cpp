@@ -1,4 +1,5 @@
 #include "app.hpp"
+#include "board/tick.hpp"
 #include "bsp/monitor.hpp"
 #include "chassis.hpp"
 #include "feeder.hpp"
@@ -67,11 +68,8 @@ static void loop() {
 extern "C" void app_main() {
     setup();
     while (true) {
-        // 1 kHz 更新
-        static Timer app_timer;
-        if (app_timer.elapsed() < 0.001f)
-            continue;
-        app_timer.restart();
+        // 对齐 SysTick；超时直接取当前拍，休眠计入空闲
+        wait_next_tick();
 
         // 负载监控
         static Monitor app_monitor;
