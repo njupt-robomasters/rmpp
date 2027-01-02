@@ -63,7 +63,7 @@ class ChassisMatrix {
     bool is_enable = false;
     Angle gimbal_yaw;
     float power_ref = 0;         // 底盘功率目标，W
-    float reserve_wr = 60 * rpm; // 角速度超过此值时功率受限优先衰减旋转
+    float reserve_wr = 60 * rpm; // 实际与目标旋转角速度均超过此值时，功率受限优先衰减旋转
 
   private:
     Mode mode = DETACH_MODE;
@@ -109,7 +109,7 @@ class ChassisMatrix {
     // 设置云台系平移速度与旋转角速度
     void set_speed(float vx, float vy, float wr);
 
-    // 设置功率受限时优先衰减旋转的角速度阈值，默认 60 rpm
+    // 设置功率受限时优先衰减旋转的角速度阈值（实测与目标均超阈值才触发），默认 60 rpm
     void set_reserve_wr(float reserve_wr);
 
     // 设置前进正方向（云台相对底盘的 yaw）
@@ -148,15 +148,20 @@ class ChassisMatrixSpeed : public ChassisMatrix {
     void control(float dt) override;
 };
 
-// 矩阵四轮底盘，力控制：底盘速度 PID 输出牵引力，力学逆解为各轮电流
+// 矩阵四轮底盘，力控制：底盘系速度 PID 输出牵引力，零空间电子差速抑制空转，经额定电流预缩与功率限幅输出
 class ChassisMatrixTorque : public ChassisMatrix {
   private:
+    static constexpr float NULLSPACE_DAMPING = 200.0f; // 运动学零空间电子差速阻尼，N/(m/s)
+    static constexpr float NULLSPACE_FC = 15.0f;       // 零空间速度偏差一阶低通截止频率，Hz
+
     // 牵引力，云台系，fx 前正后负，fy 左正右负，fz 逆时针为正；ref 为功率与限幅后的实际输出
     struct {
         float ref = 0, measure = 0;
     } fx, fy, fz;
 
-    Pid vx_pid, vy_pid, vz_pid; // 速度误差 m/s → 牵引力 N
+    Pid vx_pid, vy_pid, vz_pid; // 底盘系速度误差 m/s → 牵引力 N
+
+    Vector4f v_null = Vector4f::Zero(); // 低通后的零空间轮速偏差，m/s
 
   public:
     ChassisMatrixTorque(const std::array<Motor*, 4>& wheel, const Config& config);

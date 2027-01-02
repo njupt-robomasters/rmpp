@@ -1,4 +1,5 @@
 #include "chassis_matrix.hpp"
+#include "math/filter.hpp"
 #include <algorithm>
 #include <cmath>
 
@@ -127,7 +128,8 @@ void ChassisMatrixSpeed::control(const float dt) {
         if (!wheel[i]->is_connect)
             current_z[i] = 0;
     }
-    power.gain = MotorPower::limit_current(wheel, config.wheel_resistance, current - current_z, current_z, std::fabs(wr.measure) > reserve_wr, power_ref);
+    const bool is_spin = std::fabs(wr.measure) > reserve_wr && std::fabs(wr.ref) > reserve_wr;
+    power.gain = MotorPower::limit_current(wheel, config.wheel_resistance, current - current_z, current_z, is_spin, power_ref);
 
     // 轮速 PID 跟踪功率衰减与电机限幅后的实际电流
     for (int i = 0; i < 4; i++) {
@@ -152,21 +154,45 @@ void ChassisMatrixTorque::control(const float dt) {
     fy.measure = measure.y();
     fz.measure = measure.z();
 
-    // 失能或速度未知时清空 PID 并关闭轮输出
+    // 失能或速度未知时清空 PID 与零空间滤波状态，并关闭轮输出
     if (!is_enable || !std::isfinite(vx.measure) || !std::isfinite(vy.measure) || !std::isfinite(vz.measure)) {
         vx_pid.clear();
         vy_pid.clear();
         vz_pid.clear();
+        v_null.setZero();
         fx.ref = fy.ref = fz.ref = 0;
         for (Motor* drive : wheel)
             drive->set_current(0);
         return;
     }
 
-    // 速度 PID 输出牵引力，平移与旋转分别力逆解为轮电流；离线轮输出零
-    const Vector3f force = rotate({vx_pid.calculate(dt, vx.ref - vx.measure), vy_pid.calculate(dt, vy.ref - vy.measure), 0}, gimbal_yaw);
-    const Vector4f f_xy = backward_force(force);
-    const Vector4f f_z = backward_force({0, 0, vz_pid.calculate(dt, vz.ref - vz.measure)});
+    // 底盘系速度 PID，避免云台扫描旋转系引入积分相位滞后
+    const Vector3f v_ref = rotate({vx.ref, vy.ref, vz.ref}, gimbal_yaw);
+    const Vector3f v_measure = rotate({vx.measure, vy.measure, vz.measure}, gimbal_yaw);
+    const Vector3f f_cmd(
+        vx_pid.calculate(dt, v_ref.x() - v_measure.x()),
+        vy_pid.calculate(dt, v_ref.y() - v_measure.y()),
+        vz_pid.calculate(dt, v_ref.z() - v_measure.z()));
+
+    // 运动学零空间电子差速锁：四轮在线时对空转偏差低通阻尼，零净合力向抓地轮转移牵引力
+    Vector4f v;
+    bool all_connect = true;
+    for (int i = 0; i < 4; i++) {
+        v[i] = wheel[i]->speed * config.wheel_radius;
+        all_connect &= wheel[i]->is_connect;
+    }
+    if (all_connect) {
+        const Vector4f raw = v - backward_speed(v_measure);
+        for (int i = 0; i < 4; i++)
+            v_null[i] = lowpass(v_null[i], raw[i], NULLSPACE_FC, dt);
+    } else {
+        v_null.setZero();
+    }
+    const Vector4f f_null = -NULLSPACE_DAMPING * v_null;
+
+    // 平移（含零空间内力）与旋转分别换算轮电流；离线轮输出零
+    const Vector4f f_xy = backward_force({f_cmd.x(), f_cmd.y(), 0}) + f_null;
+    const Vector4f f_z = backward_force({0, 0, f_cmd.z()});
     Vector4f current_xy, current_z;
     for (int i = 0; i < 4; i++) {
         const auto& drive = *wheel[i];
@@ -174,17 +200,47 @@ void ChassisMatrixTorque::control(const float dt) {
         current_xy[i] = f_xy[i] * k;
         current_z[i] = f_z[i] * k;
     }
-    power.gain = MotorPower::limit_current(wheel, config.wheel_resistance, current_xy, current_z, std::fabs(wr.measure) > reserve_wr, power_ref);
 
-    // 实际输出力经力学正解换回云台系，速度 PID 跟踪
+    // 功率限制前按电机额定电流等比预缩，消除超限虚假铜耗与单轮非对称截断
+    const bool is_spin = std::fabs(wr.measure) > reserve_wr && std::fabs(wr.ref) > reserve_wr;
+    if (is_spin) {
+        float xy_peak = 1;
+        for (int i = 0; i < 4; i++) {
+            if (wheel[i]->is_connect && wheel[i]->config.max_current > 0)
+                xy_peak = std::max(xy_peak, std::fabs(current_xy[i]) / wheel[i]->config.max_current);
+        }
+        current_xy /= xy_peak;
+
+        float z_scale = 1;
+        for (int i = 0; i < 4; i++) {
+            const float iz = std::fabs(current_z[i]);
+            if (!wheel[i]->is_connect || !(iz > 0))
+                continue;
+            const float headroom = std::max(0.0f, wheel[i]->config.max_current - (current_z[i] > 0 ? current_xy[i] : -current_xy[i]));
+            z_scale = std::min(z_scale, headroom / iz);
+        }
+        current_z *= z_scale;
+    } else {
+        float peak = 1;
+        for (int i = 0; i < 4; i++) {
+            if (wheel[i]->is_connect && wheel[i]->config.max_current > 0)
+                peak = std::max(peak, std::fabs(current_xy[i] + current_z[i]) / wheel[i]->config.max_current);
+        }
+        current_xy /= peak;
+        current_z /= peak;
+    }
+    power.gain = MotorPower::limit_current(wheel, config.wheel_resistance, current_xy, current_z, is_spin, power_ref);
+
+    // 实际输出力在底盘系供速度 PID 跟踪，并换回云台系供观察
     Vector4f f_out;
     for (int i = 0; i < 4; i++)
         f_out[i] = wheel[i]->torque_ref / config.wheel_radius;
-    const Vector3f out = rotate(forward_force(f_out), -gimbal_yaw);
+    const Vector3f out_base = forward_force(f_out);
+    vx_pid.track(out_base.x());
+    vy_pid.track(out_base.y());
+    vz_pid.track(out_base.z());
+    const Vector3f out = rotate(out_base, -gimbal_yaw);
     fx.ref = out.x();
     fy.ref = out.y();
     fz.ref = out.z();
-    vx_pid.track(fx.ref);
-    vy_pid.track(fy.ref);
-    vz_pid.track(fz.ref);
 }
