@@ -1,44 +1,55 @@
 /*
- * 64 位周期计数：SysTick 中断把 DWT CYCCNT 的增量累加到 cycles，读取时再补上未累加部分
- * 约束：关中断或在 SysTick 之上的优先级阻塞不得超过一个 CYCCNT 周期（520 MHz 时约 8.26 s）
+ * SysTick 以处理器时钟（SystemCoreClock）向下计数。挂起位只能记住一次翻转，连续屏蔽 SysTick 必须短于一拍
  */
 
 #include "bsp/timer.hpp"
+#include "board/tick.hpp"
 #include "bsp/irq_lock.hpp"
 #include "stm32h7xx_hal.h"
 
-static volatile uint64_t cycles = 0;      // 截至上次累加的周期数
-static volatile uint32_t last_cyccnt = 0; // 上次累加时的 CYCCNT
+static volatile uint64_t milliseconds = 0;
 
-// 覆盖 HAL 弱定义，由 SysTick 中断调用
 extern "C" void HAL_IncTick() {
     uwTick += uwTickFreq;
-
-    const IrqLock lock;
-    const uint32_t now = DWT->CYCCNT;
-    cycles = cycles + (now - last_cyccnt);
-    last_cyccnt = now;
-}
-
-// 当前周期数，中断内可调用
-static uint64_t read_cycles() {
-    const IrqLock lock;
-    return cycles + (DWT->CYCCNT - last_cyccnt);
+    milliseconds = milliseconds + uwTickFreq;
 }
 
 void timer_init() {
-    CoreDebug->DEMCR |= CoreDebug_DEMCR_TRCENA_Msk;
-    DWT->LAR = 0xC5ACCE55; // Cortex-M7 需先解锁 DWT 寄存器
+    // 与最高优先级外设同级，防止清除挂起位后、更新毫秒数前被读时钟的中断抢占
+    HAL_NVIC_SetPriority(SysTick_IRQn, 0, 0);
+}
 
-    const IrqLock lock;
-    DWT->CYCCNT = 0;
-    last_cyccnt = 0;
-    DWT->CTRL |= DWT_CTRL_CYCCNTENA_Msk;
+void wait_next_tick() {
+    static uint32_t last_tick = HAL_GetTick();
+    while (HAL_GetTick() == last_tick)
+        __WFI();
+    last_tick = HAL_GetTick();
+}
+
+// 调用方已关中断；采样期间发生翻转时，以翻转后的 VAL 重新定位
+static uint64_t read_cycles() {
+    const uint32_t period = SysTick->LOAD + 1u;
+    uint64_t ms = milliseconds;
+    uint32_t value = SysTick->VAL;
+    if ((SCB->ICSR & SCB_ICSR_PENDSTSET_Msk) != 0u) {
+        ms += uwTickFreq;
+        value = SysTick->VAL;
+    }
+    // 计到 0 时已经进入新一拍，下一时钟才重装 LOAD
+    return ms * (SystemCoreClock / 1000u) + (value == 0u ? 0u : period - value);
 }
 
 void Timer::delay(const float seconds) {
-    const uint64_t end = read_cycles() + static_cast<uint64_t>(seconds * static_cast<float>(SystemCoreClock));
-    while (read_cycles() < end) {
+    uint64_t start;
+    {
+        const IrqLock lock;
+        start = read_cycles();
+    }
+    const uint64_t duration = static_cast<uint64_t>(seconds * static_cast<float>(SystemCoreClock));
+    while (true) {
+        const IrqLock lock;
+        if (read_cycles() - start >= duration)
+            return;
     }
 }
 

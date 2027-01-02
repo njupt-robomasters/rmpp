@@ -13,9 +13,10 @@
 | `Buzzer` | 板载唯一 | TIM4 CH3；采样流 DMA1 Stream6 Ch2（TIM4_UP） | TIM12 CH2；采样流 DMA2 Stream0（DMAMUX 请求发生器 TIM12_TRGO），缓冲在 `.dma_buffer` |
 | `Imu` | 板载唯一 | BMI088 SPI1，加热 TIM10 CH1 | BMI088 SPI2，加热 TIM3 CH4 |
 | `KvStore` | 共享数据库 | FlashDB，内部 Flash | FlashDB，W25Q64（OCTOSPI1） |
-| `Timer` | 实例计时 | 64 位周期计数 | 同左 |
+| `Timer` | 实例计时 | 64 位周期计数（DWT） | 64 位周期计数（SysTick） |
 | `IrqLock` | 作用域关中断 | PRIMASK | 同左 |
 | `board/power.hpp` | 板卡专用 | 无（引用时编译报错） | `set_power(PowerOutput, bool)`，上电全关 |
+| `board/tick.hpp` | 板卡专用 | 无（引用时编译报错） | `wait_next_tick()`，对齐 SysTick 并 `__WFI()` 休眠 |
 
 ## 构造与启动
 
@@ -67,12 +68,9 @@
 
 ## Timer
 
-- 两板同写法：BSP 覆盖弱定义 `HAL_IncTick`，照常累加 `uwTick`，再把 DWT CYCCNT 的增量累加到 64 位计数
-- 读取时短暂关中断，返回累计值加上未累加的 CYCCNT 差值；中断内可调用
-- `HAL_IncTick()` 在同一临界区更新累计周期数和 CYCCNT 基准，保证高优先级中断读取到一致状态
-- `elapsed()`、`restart()` 用同一临界区保护取时、时间差计算和实例状态访问，避免中断更新 `last_cycles` 后产生无符号下溢；嵌套 `IrqLock` 保持外层关中断状态
-- 约束：关中断或在 SysTick 之上优先级阻塞不得超过一个 CYCCNT 周期（F407 168 MHz 约 25.5 s，H723 520 MHz 约 8.26 s）；调试暂停时两者同停
-- Cortex-M7 使能 DWT 前写 `DWT->LAR = 0xC5ACCE55`
+- C 板：BSP 覆盖弱定义 `HAL_IncTick`，照常累加 `uwTick`，再把 DWT CYCCNT 的增量累加到 64 位计数；关中断或在 SysTick 之上优先级阻塞不得超过一个 CYCCNT 周期（F407 168 MHz 约 25.5 s）
+- mc02：改用 SysTick 向下计数（处理器时钟 `SystemCoreClock`），`HAL_IncTick()` 累加 64 位 `milliseconds`，`timer_init()` 将 `SysTick_IRQn` 优先级设为 `(0, 0)` 与最高优先级外设同级；`bsp_init()` 调用 `HAL_DBGMCU_EnableDBGSleepMode()` 保证 `__WFI()` 休眠时 SWD 调试不断连，并通过 `board/tick.hpp` 提供 `wait_next_tick()`；连续屏蔽 SysTick 必须短于一拍（1 ms）
+- 读取时短暂关中断，中断内可调用；`elapsed()`、`restart()` 用同一临界区保护取时、时间差计算和实例状态访问，避免中断更新 `last_cycles` 后产生无符号下溢；嵌套 `IrqLock` 保持外层关中断状态
 - `elapsed()`、`restart()` 返回原始间隔，不限幅；需要限幅的积分步长由调用方处理，超时判断不受影响
 - private 成员 `dt` 保存最后一次 `restart()` 返回的原始间隔（s），初值为 0，供 SWD 调试观察；`elapsed()` 不更新它
 

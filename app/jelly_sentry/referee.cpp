@@ -13,6 +13,7 @@ static uint32_t last_hurt_sequence = 0;
 static bool has_hurt = false;
 static Angle hurt_dir;
 static Timer hurt_timer; // 上次受击后重新开始
+static Timer ui_timer;   // 动态图形生成和交互组帧独立计时
 
 // 视觉状态：未使能白色，在线绿色，断联粉色
 static RobotUi::Color connect_color(const bool is_enable, const bool is_connect) {
@@ -55,6 +56,10 @@ void referee_loop() {
             has_hurt = true;
         }
     }
+
+    if (ui_timer.elapsed() < RefereeSender::INTERACTION_PERIOD)
+        return;
+    ui_timer.restart();
 
     // 哨兵无舵轮，s1~s4 保持白色；UI 只有一个 pitch 状态位，任一 pitch 电机断联都显示为断联
     ui.yaw_ecd = gimbal.yaw.ecd_measure; // 云台相对底盘角度
